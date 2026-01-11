@@ -1,0 +1,93 @@
+[package]
+name = "storyforge"
+version = "3.0.0"
+edition = "2021"
+description = "StoryForge Pro - A comprehensive story writing application with visual planning"
+authors = ["StoryForge Team"]
+license = "MIT"
+
+[dependencies]
+# GUI Framework
+egui = "0.24"
+eframe = { version = "0.24", default-features = false, features = [
+    "default_fonts",
+    "glow",
+    "persistence",
+] }
+egui_extras = { version = "0.24", features = ["all_loaders"] }
+
+# Serialization
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+# Date/Time
+chrono = { version = "0.4", features = ["serde"] }
+
+# UUID
+uuid = { version = "1.6", features = ["v4", "serde"] }
+
+# Regular Expressions
+regex = "1.10"
+
+# File I/O
+dirs = "5.0"
+walkdir = "2.4"
+
+# Spell Checking
+hunspell-rs = "0.4"
+spellcheck = "0.4"
+
+# Text Processing
+html-escape = "0.2"
+
+# Temporary files
+tempfile = "3.8"
+
+# Logging
+log = "0.4"
+env_logger = "0.10"
+
+# Error handling
+anyhow = "1.0"
+thiserror = "1.0"
+
+# Async
+tokio = { version = "1.35", features = ["full"] }
+
+# Image handling (for EGUI)
+image = { version = "0.24", features = ["png", "jpeg"] }
+
+# Clipboard
+arboard = "3.3"
+
+# HTTP (for potential online features)
+reqwest = { version = "0.11", features = ["json"] }
+
+# Configuration
+config = "0.13"
+
+# Password hashing (for project encryption)
+sha2 = "0.10"
+hex = "0.4"
+
+# PDF generation (optional)
+# pdf = "0.8"
+
+# Compression
+zip = "0.6"
+
+[dev-dependencies]
+tempfile = "3.8"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+
+[profile.dev]
+opt-level = 0
+
+[[bin]]
+name = "storyforge"
+path = "src/main.rs"

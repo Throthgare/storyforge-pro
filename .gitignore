@@ -1,0 +1,55 @@
+# Rust
+/target/
+**/*.rs.bk
+Cargo.lock
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Backup files
+*.bak
+*.backup
+*.old
+
+# Temporary files
+*.tmp
+*.temp
+
+# Log files
+*.log
+
+# Build artifacts
+*.exe
+*.dmg
+*.pkg
+*.deb
+*.rpm
+
+# Test outputs
+/tests/output/
+/tests/temp/
+
+# Documentation build
+/doc/book/
+/doc/target/
+
+# Local configuration
+local_config.json
+user_settings.json
+
+# Autosave files
+autosave/
+backups/
+
+# Exported files
+*.md.backup
+*.html.backup
+*.pdf.backup
