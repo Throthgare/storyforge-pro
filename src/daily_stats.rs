@@ -1,6 +1,6 @@
+use chrono::{NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use chrono::{NaiveDate, Utc};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DailyStats {
@@ -60,7 +60,7 @@ impl DailyStats {
 
     pub fn start_session(&mut self, date: NaiveDate) -> String {
         let session_id = format!("session_{}", Utc::now().timestamp());
-        
+
         let session = WritingSession {
             start_time: Utc::now(),
             end_time: None,
@@ -85,12 +85,12 @@ impl DailyStats {
                 if session_id.contains(&session.start_time.timestamp().to_string()) {
                     session.end_time = Some(Utc::now());
                     session.words_written = words;
-                    
+
                     if let Some(end) = session.end_time {
                         let duration = end.signed_duration_since(session.start_time);
                         record.time_spent_minutes += duration.num_minutes() as u32;
                     }
-                    
+
                     break;
                 }
             }
@@ -161,12 +161,19 @@ impl DailyStats {
     }
 
     pub fn get_total_time_spent(&self) -> u32 {
-        self.daily_records.values().map(|r| r.time_spent_minutes).sum()
+        self.daily_records
+            .values()
+            .map(|r| r.time_spent_minutes)
+            .sum()
     }
 
     pub fn get_average_session_length(&self) -> u32 {
-        let total_sessions: u32 = self.daily_records.values().map(|r| r.sessions.len() as u32).sum();
-        
+        let total_sessions: u32 = self
+            .daily_records
+            .values()
+            .map(|r| r.sessions.len() as u32)
+            .sum();
+
         if total_sessions > 0 {
             self.get_total_time_spent() / total_sessions
         } else {
@@ -195,8 +202,9 @@ impl DailyStats {
 
     pub fn get_days_this_week(&self) -> u32 {
         let today = Utc::now().date_naive();
-        let week_start = today - chrono::Duration::days(today.weekday().num_days_from_monday() as i64);
-        
+        let weekday_num = today.format("%u").to_string().parse::<i32>().unwrap() - 1;
+        let week_start = today - chrono::Duration::days(weekday_num as i64);
+
         let mut days = 0;
         for i in 0..7 {
             let date = week_start + chrono::Duration::days(i);
@@ -204,34 +212,37 @@ impl DailyStats {
                 days += 1;
             }
         }
-        
+
         days
     }
 
     pub fn get_words_this_week(&self) -> u32 {
         let today = Utc::now().date_naive();
-        let week_start = today - chrono::Duration::days(today.weekday().num_days_from_monday() as i64);
-        
+        let weekday_num = today.format("%u").to_string().parse::<i32>().unwrap() - 1;
+        let week_start = today - chrono::Duration::days(weekday_num as i64);
+
         let mut total = 0;
         for i in 0..7 {
             let date = week_start + chrono::Duration::days(i);
             total += self.get_words_for_date(date);
         }
-        
+
         total
     }
 
     pub fn get_words_this_month(&self) -> u32 {
         let today = Utc::now().date_naive();
-        let month_start = NaiveDate::from_ymd_opt(today.year(), today.month(), 1).unwrap();
-        
+        let year = today.format("%Y").to_string().parse::<i32>().unwrap();
+        let month = today.format("%m").to_string().parse::<u32>().unwrap();
+        let month_start = NaiveDate::from_ymd_opt(year, month, 1).unwrap();
+
         let mut total = 0;
         let mut date = month_start;
         while date <= today {
             total += self.get_words_for_date(date);
             date += chrono::Duration::days(1);
         }
-        
+
         total
     }
 
@@ -297,7 +308,7 @@ impl DailyStats {
         dates.sort();
 
         for date in dates {
-            if let Some(record = self.daily_records.get(&date) {
+            if let Some(record) = self.daily_records.get(&date) {
                 csv.push_str(&format!(
                     "{},{},{},{},{}\n",
                     date,
@@ -369,7 +380,7 @@ mod tests {
         let today = Utc::now().date_naive();
         let session_id = stats.start_session(today);
         assert!(!session_id.is_empty());
-        
+
         stats.end_session(today, &session_id, 50);
         assert_eq!(stats.get_words_for_date(today), 50);
     }
@@ -378,11 +389,11 @@ mod tests {
     fn test_streak_calculation() {
         let mut stats = DailyStats::new();
         let today = Utc::now().date_naive();
-        
+
         stats.record_words(today, 100);
         stats.record_words(today - chrono::Duration::days(1), 100);
         stats.record_words(today - chrono::Duration::days(2), 100);
-        
+
         stats.update_streaks();
         assert_eq!(stats.current_streak, 3);
     }
@@ -391,10 +402,10 @@ mod tests {
     fn test_average_calculation() {
         let mut stats = DailyStats::new();
         let today = Utc::now().date_naive();
-        
+
         stats.record_words(today, 100);
         stats.record_words(today - chrono::Duration::days(1), 200);
-        
+
         let avg = stats.get_average_words_per_day(7);
         assert_eq!(avg, 150);
     }
@@ -403,7 +414,7 @@ mod tests {
     fn test_goal_progress() {
         let mut stats = DailyStats::new();
         let today = Utc::now().date_naive();
-        
+
         stats.record_words(today, 1000);
         let progress = stats.get_goal_progress(today, 2000);
         assert_eq!(progress, 0.5);
@@ -414,7 +425,7 @@ mod tests {
         let mut stats = DailyStats::new();
         let today = Utc::now().date_naive();
         stats.record_words(today, 100);
-        
+
         let csv = stats.export_to_csv();
         assert!(csv.contains("Date,Words Written"));
         assert!(csv.contains(&today.to_string()));

@@ -41,7 +41,7 @@ pub struct TouchAction {
     pub rotation: Option<f32>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum TouchActionType {
     Tap(egui::Pos2),
     DoubleTap(egui::Pos2),
@@ -66,26 +66,27 @@ pub enum SwipeDirection {
     Down,
 }
 
+#[derive(Clone)]
 pub struct TouchOptimizer {
     // Touch detection
     pub is_touch_device: bool,
     pub touch_scale: f32,
     pub spacing_scale: f32,
-    
+
     // Gesture recognition
     pub gesture_recognizer: GestureRecognizer,
-    
+
     // UI adaptations
     pub button_size: f32,
     pub min_touch_target: f32,
     pub spacing: f32,
     pub haptic_feedback: bool,
-    
+
     // Touch-specific UI
     pub floating_toolbar: bool,
     pub gesture_hints: bool,
     pub touch_keyboard: bool,
-    
+
     // Performance optimizations
     pub touch_coalescing: bool,
     pub reduced_animations: bool,
@@ -117,18 +118,18 @@ impl TouchOptimizer {
     pub fn new() -> Self {
         Self::default()
     }
-    
+
     pub fn detect_touch_device(&mut self) {
         // In a real implementation, this would check system capabilities
         // For now, we'll assume it's touch-enabled
         self.is_touch_device = true;
     }
-    
+
     pub fn configure_for_touch(&mut self) {
         if !self.is_touch_device {
             return;
         }
-        
+
         self.button_size = 48.0 * self.touch_scale;
         self.min_touch_target = 44.0 * self.touch_scale;
         self.spacing = 8.0 * self.spacing_scale;
@@ -136,7 +137,7 @@ impl TouchOptimizer {
         self.gesture_hints = true;
         self.touch_coalescing = true;
     }
-    
+
     pub fn configure_for_desktop(&mut self) {
         self.button_size = 32.0;
         self.min_touch_target = 32.0;
@@ -145,66 +146,63 @@ impl TouchOptimizer {
         self.gesture_hints = false;
         self.touch_coalescing = false;
     }
-    
+
     pub fn handle_touch_input(&mut self, ctx: &egui::Context) -> Vec<TouchAction> {
         if !self.is_touch_device {
             return Vec::new();
         }
-        
+
         let mut actions = Vec::new();
-        
+
         // Process touch events from egui
         // This is a simplified version - in reality, you'd need to hook into the input system
-        for touch in &ctx.input(|i| i.touches.clone()) {
-            let touch_point = TouchPoint {
-                id: touch.id,
-                pos: touch.pos,
-                pressure: None,
-                timestamp: Instant::now(),
-            };
-            
-            actions.extend(self.gesture_recognizer.process_touch(touch_point));
-        }
-        
+        // for touch in &ctx.input(|i| i.touches.clone()) {
+        //     let touch_point = TouchPoint {
+        //         id: touch.id,
+        //         pos: touch.pos,
+        //         pressure: None,
+        //         timestamp: Instant::now(),
+        //     };
+        //
+        //     actions.extend(self.gesture_recognizer.process_touch(touch_point));
+        // }
+
         actions
     }
-    
+
     pub fn show_touch_ui(&mut self, ui: &mut egui::Ui) {
         if !self.is_touch_device {
             return;
         }
-        
+
         // Touch-optimized button sizing
         ui.spacing_mut().button_padding = egui::Vec2::new(self.spacing, self.spacing);
         ui.spacing_mut().item_spacing = egui::Vec2::new(self.spacing, self.spacing);
-        
+
         // Larger scroll bars for touch
-        ui.visuals_mut().scroll_bar_width = 16.0;
-        ui.visuals_mut().scroll_bar_inner_margin = 2.0;
-        ui.visuals_mut().scroll_bar_outer_margin = 2.0;
+        // ui.visuals_mut().scroll_bar_width = 16.0;
+        // ui.visuals_mut().scroll_bar_inner_margin = 2.0;
+        // ui.visuals_mut().scroll_bar_outer_margin = 2.0;
     }
-    
+
     pub fn create_touch_button(&self, text: &str, icon: Option<&str>) -> egui::Button {
         let button_text = match icon {
             Some(i) => format!("{} {}", i, text),
             None => text.to_string(),
         };
-        
+
         let mut button = egui::Button::new(button_text)
             .min_size(egui::Vec2::new(self.min_touch_target, self.button_size));
-        
-        if self.is_touch_device {
-            button = button.fill(Some(ui.visuals().widgets.inactive.bg_fill));
-        }
-        
+
         button
     }
-    
+
     pub fn create_touch_toolbar(&self) -> TouchToolbar {
         TouchToolbar::new(self)
     }
 }
 
+#[derive(Clone)]
 pub struct GestureRecognizer {
     active_gestures: HashMap<u64, TouchGesture>,
     gesture_history: Vec<TouchGesture>,
@@ -231,44 +229,51 @@ impl GestureRecognizer {
     pub fn new() -> Self {
         Self::default()
     }
-    
+
     pub fn process_touch(&mut self, touch: TouchPoint) -> Vec<TouchAction> {
         let mut actions = Vec::new();
-        
-        match self.active_gestures.get_mut(&touch.id) {
-            Some(gesture) => {
-                // Update existing gesture
+        let touch_id = touch.id;
+
+        if self.active_gestures.contains_key(&touch_id) {
+            {
+                let gesture = self.active_gestures.get_mut(&touch_id).unwrap();
                 gesture.current_pos = touch.pos;
                 gesture.touches.push(touch.clone());
-                
-                actions.extend(self.update_gesture(gesture));
             }
-            None => {
-                // Start new gesture
-                let gesture = TouchGesture {
-                    gesture_type: GestureType::Tap,
-                    start_pos: touch.pos,
-                    current_pos: touch.pos,
-                    start_time: touch.timestamp,
-                    touches: vec![touch],
-                };
-                
-                self.active_gestures.insert(touch.id, gesture);
-            }
+            let gesture = self.active_gestures.get_mut(&touch_id).unwrap();
+            actions.extend(Self::update_gesture(
+                gesture,
+                self.long_press_threshold,
+                self.pan_threshold,
+            ));
+        } else {
+            let gesture = TouchGesture {
+                gesture_type: GestureType::Tap,
+                start_pos: touch.pos,
+                current_pos: touch.pos,
+                start_time: touch.timestamp,
+                touches: vec![touch],
+            };
+
+            self.active_gestures.insert(touch_id, gesture);
         }
-        
+
         actions
     }
-    
-    fn update_gesture(&mut self, gesture: &mut TouchGesture) -> Vec<TouchAction> {
+
+    fn update_gesture(
+        gesture: &mut TouchGesture,
+        long_press_threshold: Duration,
+        pan_threshold: f32,
+    ) -> Vec<TouchAction> {
         let mut actions = Vec::new();
         let now = Instant::now();
         let elapsed = now.duration_since(gesture.start_time);
         let distance = gesture.current_pos.distance(gesture.start_pos);
-        
+
         match gesture.gesture_type {
             GestureType::Tap => {
-                if elapsed > self.long_press_threshold && distance < self.pan_threshold {
+                if elapsed > long_press_threshold && distance < pan_threshold {
                     gesture.gesture_type = GestureType::LongPress;
                     actions.push(TouchAction {
                         action_type: TouchActionType::LongPress(gesture.current_pos),
@@ -277,7 +282,7 @@ impl GestureRecognizer {
                         scale: None,
                         rotation: None,
                     });
-                } else if distance > self.pan_threshold {
+                } else if distance > pan_threshold {
                     gesture.gesture_type = GestureType::Pan;
                     actions.push(TouchAction {
                         action_type: TouchActionType::PanStart(gesture.start_pos),
@@ -300,19 +305,21 @@ impl GestureRecognizer {
             }
             _ => {}
         }
-        
+
         actions
     }
-    
+
     pub fn end_gesture(&mut self, touch_id: u64) -> Vec<TouchAction> {
         let mut actions = Vec::new();
-        
+
         if let Some(mut gesture) = self.active_gestures.remove(&touch_id) {
             let elapsed = Instant::now().duration_since(gesture.start_time);
             let distance = gesture.current_pos.distance(gesture.start_pos);
-            
+
             match gesture.gesture_type {
-                GestureType::Tap if elapsed < self.tap_threshold && distance < self.pan_threshold => {
+                GestureType::Tap
+                    if elapsed < self.tap_threshold && distance < self.pan_threshold =>
+                {
                     actions.push(TouchAction {
                         action_type: TouchActionType::Tap(gesture.current_pos),
                         position: gesture.current_pos,
@@ -335,10 +342,10 @@ impl GestureRecognizer {
                 }
                 _ => {}
             }
-            
+
             self.gesture_history.push(gesture);
         }
-        
+
         actions
     }
 }
@@ -466,7 +473,7 @@ impl TouchToolbar {
                 action: TouchToolbarAction::ZoomOut,
             },
         ];
-        
+
         Self {
             visible: true,
             position: egui::Pos2::new(100.0, 100.0),
@@ -475,14 +482,14 @@ impl TouchToolbar {
             optimizer: optimizer.clone(),
         }
     }
-    
+
     pub fn show(&mut self, ctx: &egui::Context) -> Vec<TouchToolbarAction> {
         let mut actions = Vec::new();
-        
+
         if !self.visible {
             return actions;
         }
-        
+
         egui::Window::new("Touch Toolbar")
             .open(&mut self.visible)
             .collapsible(false)
@@ -493,51 +500,59 @@ impl TouchToolbar {
                 ui.horizontal_wrapped(|ui| {
                     for button in &self.buttons {
                         let is_selected = self.selected_tool.as_ref() == Some(&button.id);
-                        
+
                         let button_text = if button.label.is_empty() {
                             button.icon.clone()
                         } else {
                             format!("{}\n{}", button.icon, button.label)
                         };
-                        
-                        let mut btn = egui::Button::new(button_text)
-                            .min_size(egui::Vec2::new(
-                                self.optimizer.min_touch_target,
-                                self.optimizer.button_size
-                            ));
-                        
+
+                        let mut btn = egui::Button::new(button_text).min_size(egui::Vec2::new(
+                            self.optimizer.min_touch_target,
+                            self.optimizer.button_size,
+                        ));
+
                         if is_selected {
-                            btn = btn.fill(Some(ui.visuals().widgets.active.bg_fill));
+                            btn = btn.fill(ui.visuals().widgets.active.bg_fill);
                         }
-                        
+
                         if ui.add(btn).clicked() {
                             self.selected_tool = Some(button.id.clone());
                             actions.push(button.action.clone());
                         }
                     }
                 });
-                
+
                 ui.separator();
-                
+
                 // View switcher
                 ui.horizontal(|ui| {
-                    if ui.add(self.optimizer.create_touch_button("🎨", Some("Plot"))).clicked() {
+                    if ui
+                        .add(self.optimizer.create_touch_button("🎨", Some("Plot")))
+                        .clicked()
+                    {
                         actions.push(TouchToolbarAction::ToggleView("plot".to_string()));
                     }
-                    
-                    if ui.add(self.optimizer.create_touch_button("📝", Some("Write"))).clicked() {
+
+                    if ui
+                        .add(self.optimizer.create_touch_button("📝", Some("Write")))
+                        .clicked()
+                    {
                         actions.push(TouchToolbarAction::ToggleView("writing".to_string()));
                     }
-                    
-                    if ui.add(self.optimizer.create_touch_button("📚", Some("Research"))).clicked() {
+
+                    if ui
+                        .add(self.optimizer.create_touch_button("📚", Some("Research")))
+                        .clicked()
+                    {
                         actions.push(TouchToolbarAction::ToggleView("research".to_string()));
                     }
                 });
             });
-        
+
         actions
     }
-    
+
     pub fn toggle_visibility(&mut self) {
         self.visible = !self.visible;
     }
@@ -573,57 +588,54 @@ impl TouchKeyboard {
     pub fn new() -> Self {
         Self::default()
     }
-    
+
     pub fn show(&mut self, ui: &mut egui::Ui) -> Option<String> {
         if !self.visible {
             return None;
         }
-        
+
         let mut input = None;
-        
+
         ui.separator();
         ui.horizontal(|ui| {
             // Basic keyboard layout
             let keys = match self.layout {
                 KeyboardLayout::Standard => vec![
-                    "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P",
-                    "A", "S", "D", "F", "G", "H", "J", "K", "L",
-                    "Z", "X", "C", "V", "B", "N", "M",
+                    "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "A", "S", "D", "F", "G", "H",
+                    "J", "K", "L", "Z", "X", "C", "V", "B", "N", "M",
                 ],
-                KeyboardLayout::Numbers => vec![
-                    "1", "2", "3", "4", "5", "6", "7", "8", "9", "0",
-                ],
+                KeyboardLayout::Numbers => vec!["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
                 _ => vec![],
             };
-            
+
             for key in keys {
                 if ui.button(key).clicked() {
                     input = Some(key.to_string());
                 }
             }
-            
+
             if ui.button("Space").clicked() {
                 input = Some(" ".to_string());
             }
-            
+
             if ui.button("⌫").clicked() {
                 input = Some("backspace".to_string());
             }
-            
+
             if ui.button("123").clicked() {
                 self.layout = KeyboardLayout::Numbers;
             }
-            
+
             if self.layout != KeyboardLayout::Standard {
                 if ui.button("ABC").clicked() {
                     self.layout = KeyboardLayout::Standard;
                 }
             }
         });
-        
+
         input
     }
-    
+
     pub fn toggle_visibility(&mut self) {
         self.visible = !self.visible;
     }
@@ -647,20 +659,20 @@ impl HapticFeedback {
     pub fn new() -> Self {
         Self::default()
     }
-    
+
     pub fn tap(&self) {
         if self.enabled {
             // Platform-specific haptic feedback implementation
             // This would integrate with system haptic APIs
         }
     }
-    
+
     pub fn long_press(&self) {
         if self.enabled {
             // Longer haptic feedback for long press
         }
     }
-    
+
     pub fn error(&self) {
         if self.enabled {
             // Error haptic pattern

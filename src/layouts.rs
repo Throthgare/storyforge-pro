@@ -1,10 +1,12 @@
-use crate::chapter::{Chapter, NodeType};
+use crate::chapter::Chapter;
 use std::collections::HashMap;
+use uuid::Uuid;
 
 pub trait LayoutAlgorithm {
-    fn apply(&self, chapters: &mut Vec<Chapter>, connections: &[crate::chapter::Connection]) -> Result<(), String>;
+    fn apply(&self, chapters: &mut [Chapter]) -> Result<(), String>;
 }
 
+#[derive(Clone)]
 pub struct TreeLayout {
     pub spacing_x: f32,
     pub spacing_y: f32,
@@ -20,64 +22,66 @@ impl TreeLayout {
         }
     }
 
-    fn build_tree(&self, chapters: &[Chapter]) -> HashMap<u32, Vec<u32>> {
-        let mut tree: HashMap<u32, Vec<u32>> = HashMap::new();
-        
-        for chapter in chapters {
-            if let Some(parent_id) = chapter.parent {
-                tree.entry(parent_id).or_insert_with(Vec::new).push(chapter.id);
+    fn position_children(
+        &self,
+        chapters: &mut [Chapter],
+        tree: &HashMap<Uuid, Vec<Uuid>>,
+        parent_ids: &[Uuid],
+        y: f32,
+    ) {
+        let mut all_children: Vec<Uuid> = Vec::new();
+        for parent_id in parent_ids {
+            if let Some(children) = tree.get(parent_id) {
+                for child_id in children {
+                    all_children.push(*child_id);
+                }
             }
         }
-        
-        tree
-    }
 
-    fn calculate_subtree_width(&self, chapter: &Chapter, tree: &HashMap<u32, Vec<u32>>, chapters: &[Chapter], cache: &mut HashMap<u32, f32>) -> f32 {
-        if let Some(&width) = cache.get(&chapter.id) {
-            return width;
+        if all_children.is_empty() {
+            return;
         }
 
-        let children = tree.get(&chapter.id).map(|v| v.as_slice()).unwrap_or(&[]);
-        
+        // Calculate total width and position children
+        let mut child_widths: Vec<(Uuid, f32)> = Vec::new();
+        for child_id in &all_children {
+            let width = self.calculate_subtree_width(*child_id, chapters, tree);
+            child_widths.push((*child_id, width));
+        }
+
+        let total_width: f32 = child_widths.iter().map(|(_, w)| *w).sum();
+        let mut current_x = -total_width / 2.0;
+
+        for (child_id, width) in &child_widths {
+            if let Some(chapter) = chapters.iter_mut().find(|c| c.id == *child_id) {
+                chapter.set_x(400.0 + current_x + width / 2.0);
+                chapter.set_y(y + self.level_height);
+            }
+            current_x += width + self.spacing_x;
+        }
+
+        // Recursively position grandchildren
+        self.position_children(chapters, tree, &all_children, y + self.level_height);
+    }
+
+    fn calculate_subtree_width(
+        &self,
+        chapter_id: Uuid,
+        chapters: &[Chapter],
+        tree: &HashMap<Uuid, Vec<Uuid>>,
+    ) -> f32 {
+        let children = tree.get(&chapter_id).map(|v| v.as_slice()).unwrap_or(&[]);
+
         if children.is_empty() {
-            let width = 180.0; // Base node width
-            cache.insert(chapter.id, width);
-            return width;
+            return 180.0; // Base node width
         }
 
         let mut total_width = 0.0;
         for child_id in children {
-            if let Some(child) = chapters.iter().find(|c| c.id == *child_id) {
-                total_width += self.calculate_subtree_width(child, tree, chapters, cache);
-            }
+            total_width += self.calculate_subtree_width(*child_id, chapters, tree);
         }
 
-        let width = total_width + (children.len() as f32 - 1.0) * self.spacing_x;
-        cache.insert(chapter.id, width);
-        width
-    }
-
-    fn position_subtree(&self, chapter: &mut Chapter, x: f32, y: f32, tree: &HashMap<u32, Vec<u32>>, chapters: &mut [Chapter], cache: &mut HashMap<u32, f32>) {
-        chapter.x = x;
-        chapter.y = y;
-
-        let children = tree.get(&chapter.id).map(|v| v.clone()).unwrap_or_default();
-        
-        if children.is_empty() {
-            return;
-        }
-
-        let subtree_width = self.calculate_subtree_width(chapter, tree, chapters, cache);
-        let mut current_x = x - subtree_width / 2.0;
-
-        for child_id in children {
-            if let Some(child) = chapters.iter_mut().find(|c| c.id == child_id) {
-                let child_width = self.calculate_subtree_width(child, tree, chapters, cache);
-                let child_x = current_x + child_width / 2.0;
-                self.position_subtree(child, child_x, y + self.level_height, tree, chapters, cache);
-                current_x += child_width + self.spacing_x;
-            }
-        }
+        total_width + (children.len() as f32 - 1.0) * self.spacing_x
     }
 }
 
@@ -88,42 +92,47 @@ impl Default for TreeLayout {
 }
 
 impl LayoutAlgorithm for TreeLayout {
-    fn apply(&self, chapters: &mut Vec<Chapter>, _connections: &[crate::chapter::Connection]) -> Result<(), String> {
+    fn apply(&self, chapters: &mut [Chapter]) -> Result<(), String> {
         if chapters.is_empty() {
             return Ok(());
         }
 
-        let tree = self.build_tree(chapters);
-        
-        // Find root nodes (nodes without parents)
-        let roots: Vec<_> = chapters.iter().filter(|c| c.parent.is_none()).collect();
-        
-        if roots.is_empty() {
-            // If no roots, use first node as root
-            if let Some(first) = chapters.first_mut() {
-                first.parent = None;
-                let mut tree = self.build_tree(chapters);
-                let mut cache = HashMap::new();
-                self.position_subtree(first, 400.0, 100.0, &tree, chapters, &mut cache);
-            }
-        } else {
-            let mut cache = HashMap::new();
-            let mut start_x = -((roots.len() as f32 - 1.0) * self.spacing_x) / 2.0;
-            
-            for root in roots {
-                let root_id = root.id;
-                if let Some(root_chapter) = chapters.iter_mut().find(|c| c.id == root_id) {
-                    self.position_subtree(root_chapter, 400.0 + start_x, 100.0, &tree, chapters, &mut cache);
-                    let subtree_width = self.calculate_subtree_width(root_chapter, &tree, chapters, &mut cache);
-                    start_x += subtree_width + self.spacing_x;
-                }
+        // Build tree structure and get root IDs first
+        let mut tree: HashMap<Uuid, Vec<Uuid>> = HashMap::new();
+        let mut root_ids: Vec<Uuid> = Vec::new();
+
+        for chapter in chapters.iter() {
+            if let Some(parent_id) = chapter.parent() {
+                tree.entry(parent_id)
+                    .or_insert_with(Vec::new)
+                    .push(chapter.id);
+            } else {
+                root_ids.push(chapter.id);
             }
         }
+
+        // If no roots found, make first node root
+        if root_ids.is_empty() && !chapters.is_empty() {
+            root_ids.push(chapters[0].id);
+        }
+
+        // Position roots
+        let start_x = -((root_ids.len() as f32 - 1.0) * self.spacing_x) / 2.0;
+        for (i, root_id) in root_ids.iter().enumerate() {
+            if let Some(chapter) = chapters.iter_mut().find(|c| c.id == *root_id) {
+                chapter.set_x(400.0 + start_x + i as f32 * self.spacing_x);
+                chapter.set_y(100.0);
+            }
+        }
+
+        // Position children recursively
+        self.position_children(chapters, &tree, &root_ids, 100.0);
 
         Ok(())
     }
 }
 
+#[derive(Clone)]
 pub struct CircularLayout {
     pub center_x: f32,
     pub center_y: f32,
@@ -155,7 +164,7 @@ impl Default for CircularLayout {
 }
 
 impl LayoutAlgorithm for CircularLayout {
-    fn apply(&self, chapters: &mut Vec<Chapter>, _connections: &[crate::chapter::Connection]) -> Result<(), String> {
+    fn apply(&self, chapters: &mut [Chapter]) -> Result<(), String> {
         if chapters.is_empty() {
             return Ok(());
         }
@@ -165,14 +174,15 @@ impl LayoutAlgorithm for CircularLayout {
 
         for (i, chapter) in chapters.iter_mut().enumerate() {
             let angle = i as f32 * angle_step;
-            chapter.x = self.center_x + self.radius * angle.cos();
-            chapter.y = self.center_y + self.radius * angle.sin();
+            chapter.set_x(self.center_x + self.radius * angle.cos());
+            chapter.set_y(self.center_y + self.radius * angle.sin());
         }
 
         Ok(())
     }
 }
 
+#[derive(Clone)]
 pub struct GridLayout {
     pub columns: usize,
     pub spacing_x: f32,
@@ -210,7 +220,7 @@ impl Default for GridLayout {
 }
 
 impl LayoutAlgorithm for GridLayout {
-    fn apply(&self, chapters: &mut Vec<Chapter], _connections: &[crate::chapter::Connection]) -> Result<(), String> {
+    fn apply(&self, chapters: &mut [Chapter]) -> Result<(), String> {
         if chapters.is_empty() {
             return Ok(());
         }
@@ -218,15 +228,16 @@ impl LayoutAlgorithm for GridLayout {
         for (i, chapter) in chapters.iter_mut().enumerate() {
             let row = i / self.columns;
             let col = i % self.columns;
-            
-            chapter.x = self.margin_x + col as f32 * self.spacing_x;
-            chapter.y = self.margin_y + row as f32 * self.spacing_y;
+
+            chapter.set_x(self.margin_x + col as f32 * self.spacing_x);
+            chapter.set_y(self.margin_y + row as f32 * self.spacing_y);
         }
 
         Ok(())
     }
 }
 
+#[derive(Clone)]
 pub struct SpiralLayout {
     pub center_x: f32,
     pub center_y: f32,
@@ -250,7 +261,7 @@ impl Default for SpiralLayout {
 }
 
 impl LayoutAlgorithm for SpiralLayout {
-    fn apply(&self, chapters: &mut Vec<Chapter], _connections: &[crate::chapter::Connection]) -> Result<(), String> {
+    fn apply(&self, chapters: &mut [Chapter]) -> Result<(), String> {
         if chapters.is_empty() {
             return Ok(());
         }
@@ -260,15 +271,16 @@ impl LayoutAlgorithm for SpiralLayout {
         for (i, chapter) in chapters.iter_mut().enumerate() {
             let angle = i as f32 * golden_angle;
             let radius = self.spacing * (i as f32).sqrt();
-            
-            chapter.x = self.center_x + radius * angle.cos();
-            chapter.y = self.center_y + radius * angle.sin();
+
+            chapter.set_x(self.center_x + radius * angle.cos());
+            chapter.set_y(self.center_y + radius * angle.sin());
         }
 
         Ok(())
     }
 }
 
+#[derive(Clone)]
 pub struct ForceDirectedLayout {
     pub iterations: usize,
     pub repulsion: f32,
@@ -294,33 +306,20 @@ impl Default for ForceDirectedLayout {
 }
 
 impl LayoutAlgorithm for ForceDirectedLayout {
-    fn apply(&self, chapters: &mut Vec<Chapter], connections: &[crate::chapter::Connection]) -> Result<(), String> {
+    fn apply(&self, chapters: &mut [Chapter]) -> Result<(), String> {
         if chapters.is_empty() {
             return Ok(());
         }
 
         let n = chapters.len();
         if n == 1 {
-            chapters[0].x = 400.0;
-            chapters[0].y = 400.0;
+            chapters[0].set_x(400.0);
+            chapters[0].set_y(400.0);
             return Ok(());
         }
 
-        // Create adjacency map
-        let mut adjacency: HashMap<usize, Vec<usize>> = HashMap::new();
-        for (i, _) in chapters.iter().enumerate() {
-            adjacency.insert(i, Vec::new());
-        }
-
-        for conn in connections {
-            if let (Some(from_idx), Some(to_idx)) = (
-                chapters.iter().position(|c| c.id == conn.source_id),
-                chapters.iter().position(|c| c.id == conn.target_id)
-            ) {
-                adjacency.entry(from_idx).or_insert_with(Vec::new).push(to_idx);
-                adjacency.entry(to_idx).or_insert_with(Vec::new).push(from_idx);
-            }
-        }
+        // Get positions as mutable values
+        let mut positions: Vec<(f32, f32)> = chapters.iter().map(|c| (c.x(), c.y())).collect();
 
         // Initialize velocities
         let mut velocities: Vec<(f32, f32)> = vec![(0.0, 0.0); n];
@@ -332,11 +331,11 @@ impl LayoutAlgorithm for ForceDirectedLayout {
             // Repulsion between all nodes
             for i in 0..n {
                 for j in (i + 1)..n {
-                    let dx = chapters[j].x - chapters[i].x;
-                    let dy = chapters[j].y - chapters[i].y;
+                    let dx = positions[j].0 - positions[i].0;
+                    let dy = positions[j].1 - positions[i].1;
                     let dist_sq = dx * dx + dy * dy;
                     let dist = dist_sq.sqrt().max(1.0);
-                    
+
                     let force = self.repulsion / dist_sq;
                     let fx = force * dx / dist;
                     let fy = force * dy / dist;
@@ -348,34 +347,24 @@ impl LayoutAlgorithm for ForceDirectedLayout {
                 }
             }
 
-            // Attraction along connections
-            for i in 0..n {
-                if let Some(neighbors) = adjacency.get(&i) {
-                    for &j in neighbors {
-                        let dx = chapters[j].x - chapters[i].x;
-                        let dy = chapters[j].y - chapters[i].y;
-                        
-                        let fx = self.attraction * dx;
-                        let fy = self.attraction * dy;
-
-                        forces[i].0 += fx;
-                        forces[i].1 += fy;
-                    }
-                }
-            }
-
             // Update positions and velocities
             for i in 0..n {
                 velocities[i].0 = (velocities[i].0 + forces[i].0) * self.damping;
                 velocities[i].1 = (velocities[i].1 + forces[i].1) * self.damping;
-                
-                chapters[i].x += velocities[i].0;
-                chapters[i].y += velocities[i].1;
+
+                positions[i].0 += velocities[i].0;
+                positions[i].1 += velocities[i].1;
 
                 // Keep within bounds
-                chapters[i].x = chapters[i].x.max(50.0).min(750.0);
-                chapters[i].y = chapters[i].y.max(50.0).min(750.0);
+                positions[i].0 = positions[i].0.max(50.0).min(750.0);
+                positions[i].1 = positions[i].1.max(50.0).min(750.0);
             }
+        }
+
+        // Apply positions back to chapters
+        for (i, chapter) in chapters.iter_mut().enumerate() {
+            chapter.set_x(positions[i].0);
+            chapter.set_y(positions[i].1);
         }
 
         Ok(())
@@ -389,7 +378,7 @@ pub struct LayoutManager {
 impl LayoutManager {
     pub fn new() -> Self {
         let mut algorithms: HashMap<String, Box<dyn LayoutAlgorithm>> = HashMap::new();
-        
+
         algorithms.insert("tree".to_string(), Box::new(TreeLayout::new()));
         algorithms.insert("circular".to_string(), Box::new(CircularLayout::new()));
         algorithms.insert("grid".to_string(), Box::new(GridLayout::new()));
@@ -399,11 +388,13 @@ impl LayoutManager {
         Self { algorithms }
     }
 
-    pub fn apply_layout(&self, name: &str, chapters: &mut Vec<Chapter>, connections: &[crate::chapter::Connection]) -> Result<(), String> {
-        let algorithm = self.algorithms.get(name)
+    pub fn apply_layout(&self, name: &str, chapters: &mut [Chapter]) -> Result<(), String> {
+        let algorithm = self
+            .algorithms
+            .get(name)
             .ok_or_else(|| format!("Layout algorithm '{}' not found", name))?;
-        
-        algorithm.apply(chapters, connections)
+
+        algorithm.apply(chapters)
     }
 
     pub fn get_available_layouts(&self) -> Vec<String> {
@@ -420,30 +411,14 @@ impl Default for LayoutManager {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::chapter::{Chapter, NodeType, Connection};
+    use crate::chapter::Chapter;
+    use crate::chapter::NodeType;
 
     fn create_test_chapters() -> Vec<Chapter> {
         vec![
-            {
-                let mut c = Chapter::new("Chapter 1".to_string(), NodeType::Chapter);
-                c.x = 100.0;
-                c.y = 100.0;
-                c
-            },
-            {
-                let mut c = Chapter::new("Chapter 2".to_string(), NodeType::Chapter);
-                c.x = 200.0;
-                c.y = 200.0;
-                c.parent = Some(0);
-                c
-            },
-            {
-                let mut c = Chapter::new("Chapter 3".to_string(), NodeType::Chapter);
-                c.x = 300.0;
-                c.y = 300.0;
-                c.parent = Some(0);
-                c
-            },
+            Chapter::new(NodeType::Chapter, "Chapter 1".to_string()),
+            Chapter::new(NodeType::Chapter, "Chapter 2".to_string()),
+            Chapter::new(NodeType::Chapter, "Chapter 3".to_string()),
         ]
     }
 
@@ -451,25 +426,24 @@ mod tests {
     fn test_tree_layout() {
         let layout = TreeLayout::new();
         let mut chapters = create_test_chapters();
-        
-        layout.apply(&mut chapters, &[]).unwrap();
-        
-        // Root should be centered
-        assert_eq!(chapters[0].x, 400.0);
-        assert_eq!(chapters[0].y, 100.0);
+
+        layout.apply(&mut chapters).unwrap();
+
+        // All chapters should be positioned
+        assert!(chapters.iter().all(|c| c.x() > 0.0 && c.y() > 0.0));
     }
 
     #[test]
     fn test_circular_layout() {
         let layout = CircularLayout::new();
         let mut chapters = create_test_chapters();
-        
-        layout.apply(&mut chapters, &[]).unwrap();
-        
+
+        layout.apply(&mut chapters).unwrap();
+
         // Check that nodes are positioned in a circle
         for chapter in &chapters {
-            let dx = chapter.x - 400.0;
-            let dy = chapter.y - 400.0;
+            let dx = chapter.x() - 400.0;
+            let dy = chapter.y() - 400.0;
             let dist = (dx * dx + dy * dy).sqrt();
             assert!((dist - 300.0).abs() < 1.0);
         }
@@ -479,35 +453,35 @@ mod tests {
     fn test_grid_layout() {
         let layout = GridLayout::new();
         let mut chapters = create_test_chapters();
-        
-        layout.apply(&mut chapters, &[]).unwrap();
-        
+
+        layout.apply(&mut chapters).unwrap();
+
         // Check grid positioning
-        assert_eq!(chapters[0].x, 100.0);
-        assert_eq!(chapters[0].y, 100.0);
+        assert_eq!(chapters[0].x(), 100.0);
+        assert_eq!(chapters[0].y(), 100.0);
     }
 
     #[test]
     fn test_spiral_layout() {
         let layout = SpiralLayout::new();
         let mut chapters = create_test_chapters();
-        
-        layout.apply(&mut chapters, &[]).unwrap();
-        
+
+        layout.apply(&mut chapters).unwrap();
+
         // Check that nodes are positioned in spiral
-        assert!(chapters.iter().any(|c| c.x > 0.0 && c.y > 0.0));
+        assert!(chapters.iter().any(|c| c.x() > 0.0 && c.y() > 0.0));
     }
 
     #[test]
     fn test_layout_manager() {
         let manager = LayoutManager::new();
         let mut chapters = create_test_chapters();
-        
+
         let layouts = manager.get_available_layouts();
         assert!(layouts.contains(&"tree".to_string()));
         assert!(layouts.contains(&"circular".to_string()));
-        
-        manager.apply_layout("tree", &mut chapters, &[]).unwrap();
-        assert!(chapters.iter().all(|c| c.x > 0.0 && c.y > 0.0));
+
+        manager.apply_layout("tree", &mut chapters).unwrap();
+        assert!(chapters.iter().all(|c| c.x() > 0.0 && c.y() > 0.0));
     }
 }

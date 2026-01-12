@@ -34,8 +34,8 @@ dirs = "5.0"
 walkdir = "2.4"
 
 # Spell Checking
-hunspell-rs = "0.4"
-spellcheck = "0.4"
+# Using custom implementation in spellcheck.rs
+# hunspell-rs = "0.4"  # Optional: for advanced spell checking
 
 # Text Processing
 html-escape = "0.2"
@@ -59,6 +59,9 @@ image = { version = "0.24", features = ["png", "jpeg"] }
 
 # Clipboard
 arboard = "3.3"
+
+# File dialogs
+rfd = "0.14"
 
 # HTTP (for potential online features)
 reqwest = { version = "0.11", features = ["json"] }

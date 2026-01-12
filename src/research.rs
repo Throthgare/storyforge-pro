@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use uuid::Uuid;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ResearchDatabase {
@@ -23,7 +24,7 @@ pub struct Character {
     pub conflicts: String,
     pub relationships: HashMap<String, String>, // character_id -> relationship description
     pub tags: Vec<String>,
-    pub linked_chapters: Vec<u32>,
+    pub linked_chapters: Vec<Uuid>,
     pub images: Vec<String>,
     pub created_at: String,
     pub modified_at: String,
@@ -41,7 +42,7 @@ pub struct Location {
     pub geography: String,
     pub linked_locations: Vec<String>, // location_ids
     pub tags: Vec<String>,
-    pub linked_chapters: Vec<u32>,
+    pub linked_chapters: Vec<Uuid>,
     pub images: Vec<String>,
     pub created_at: String,
     pub modified_at: String,
@@ -55,10 +56,10 @@ pub struct Item {
     pub category: String,
     pub properties: String,
     pub significance: String,
-    pub owner: Option<String>, // character_id
+    pub owner: Option<String>,    // character_id
     pub location: Option<String>, // location_id
     pub tags: Vec<String>,
-    pub linked_chapters: Vec<u32>,
+    pub linked_chapters: Vec<Uuid>,
     pub images: Vec<String>,
     pub created_at: String,
     pub modified_at: String,
@@ -73,7 +74,7 @@ pub struct Concept {
     pub examples: Vec<String>,
     pub related_concepts: Vec<String>,
     pub tags: Vec<String>,
-    pub linked_chapters: Vec<u32>,
+    pub linked_chapters: Vec<Uuid>,
     pub created_at: String,
     pub modified_at: String,
 }
@@ -86,7 +87,7 @@ pub struct Note {
     pub category: String,
     pub priority: NotePriority,
     pub tags: Vec<String>,
-    pub linked_chapters: Vec<u32>,
+    pub linked_chapters: Vec<Uuid>,
     pub linked_research: Vec<String>, // research item ids
     pub created_at: String,
     pub modified_at: String,
@@ -104,7 +105,7 @@ impl Character {
     pub fn new(name: String) -> Self {
         let id = format!("char_{}", uuid::Uuid::new_v4().to_string().replace("-", ""));
         let now = chrono::Utc::now().to_rfc3339();
-        
+
         Self {
             id: id.clone(),
             name,
@@ -136,14 +137,14 @@ impl Character {
         self.update_modified();
     }
 
-    pub fn link_chapter(&mut self, chapter_id: u32) {
+    pub fn link_chapter(&mut self, chapter_id: Uuid) {
         if !self.linked_chapters.contains(&chapter_id) {
             self.linked_chapters.push(chapter_id);
             self.update_modified();
         }
     }
 
-    pub fn unlink_chapter(&mut self, chapter_id: u32) {
+    pub fn unlink_chapter(&mut self, chapter_id: Uuid) {
         self.linked_chapters.retain(|&id| id != chapter_id);
         self.update_modified();
     }
@@ -164,7 +165,7 @@ impl Location {
     pub fn new(name: String) -> Self {
         let id = format!("loc_{}", uuid::Uuid::new_v4().to_string().replace("-", ""));
         let now = chrono::Utc::now().to_rfc3339();
-        
+
         Self {
             id: id.clone(),
             name,
@@ -197,14 +198,14 @@ impl Location {
         }
     }
 
-    pub fn link_chapter(&mut self, chapter_id: u32) {
+    pub fn link_chapter(&mut self, chapter_id: Uuid) {
         if !self.linked_chapters.contains(&chapter_id) {
             self.linked_chapters.push(chapter_id);
             self.update_modified();
         }
     }
 
-    pub fn unlink_chapter(&mut self, chapter_id: u32) {
+    pub fn unlink_chapter(&mut self, chapter_id: Uuid) {
         self.linked_chapters.retain(|&id| id != chapter_id);
         self.update_modified();
     }
@@ -225,7 +226,7 @@ impl Item {
     pub fn new(name: String) -> Self {
         let id = format!("item_{}", uuid::Uuid::new_v4().to_string().replace("-", ""));
         let now = chrono::Utc::now().to_rfc3339();
-        
+
         Self {
             id: id.clone(),
             name,
@@ -243,14 +244,14 @@ impl Item {
         }
     }
 
-    pub fn link_chapter(&mut self, chapter_id: u32) {
+    pub fn link_chapter(&mut self, chapter_id: Uuid) {
         if !self.linked_chapters.contains(&chapter_id) {
             self.linked_chapters.push(chapter_id);
             self.update_modified();
         }
     }
 
-    pub fn unlink_chapter(&mut self, chapter_id: u32) {
+    pub fn unlink_chapter(&mut self, chapter_id: Uuid) {
         self.linked_chapters.retain(|&id| id != chapter_id);
         self.update_modified();
     }
@@ -269,9 +270,12 @@ impl Item {
 
 impl Concept {
     pub fn new(name: String) -> Self {
-        let id = format!("concept_{}", uuid::Uuid::new_v4().to_string().replace("-", ""));
+        let id = format!(
+            "concept_{}",
+            uuid::Uuid::new_v4().to_string().replace("-", "")
+        );
         let now = chrono::Utc::now().to_rfc3339();
-        
+
         Self {
             id: id.clone(),
             name,
@@ -300,14 +304,14 @@ impl Concept {
         }
     }
 
-    pub fn link_chapter(&mut self, chapter_id: u32) {
+    pub fn link_chapter(&mut self, chapter_id: Uuid) {
         if !self.linked_chapters.contains(&chapter_id) {
             self.linked_chapters.push(chapter_id);
             self.update_modified();
         }
     }
 
-    pub fn unlink_chapter(&mut self, chapter_id: u32) {
+    pub fn unlink_chapter(&mut self, chapter_id: Uuid) {
         self.linked_chapters.retain(|&id| id != chapter_id);
         self.update_modified();
     }
@@ -328,7 +332,7 @@ impl Note {
     pub fn new(title: String) -> Self {
         let id = format!("note_{}", uuid::Uuid::new_v4().to_string().replace("-", ""));
         let now = chrono::Utc::now().to_rfc3339();
-        
+
         Self {
             id: id.clone(),
             title,
@@ -343,14 +347,14 @@ impl Note {
         }
     }
 
-    pub fn link_chapter(&mut self, chapter_id: u32) {
+    pub fn link_chapter(&mut self, chapter_id: Uuid) {
         if !self.linked_chapters.contains(&chapter_id) {
             self.linked_chapters.push(chapter_id);
             self.update_modified();
         }
     }
 
-    pub fn unlink_chapter(&mut self, chapter_id: u32) {
+    pub fn unlink_chapter(&mut self, chapter_id: Uuid) {
         self.linked_chapters.retain(|&id| id != chapter_id);
         self.update_modified();
     }
@@ -481,10 +485,14 @@ impl ResearchDatabase {
 
         // Search characters
         for (id, char) in &self.characters {
-            if char.name.to_lowercase().contains(&query_lower) ||
-               char.description.to_lowercase().contains(&query_lower) ||
-               char.personality.to_lowercase().contains(&query_lower) ||
-               char.tags.iter().any(|t| t.to_lowercase().contains(&query_lower)) {
+            if char.name.to_lowercase().contains(&query_lower)
+                || char.description.to_lowercase().contains(&query_lower)
+                || char.personality.to_lowercase().contains(&query_lower)
+                || char
+                    .tags
+                    .iter()
+                    .any(|t| t.to_lowercase().contains(&query_lower))
+            {
                 results.push(ResearchResult {
                     id: id.clone(),
                     item_type: ResearchItemType::Character,
@@ -496,9 +504,13 @@ impl ResearchDatabase {
 
         // Search locations
         for (id, loc) in &self.locations {
-            if loc.name.to_lowercase().contains(&query_lower) ||
-               loc.description.to_lowercase().contains(&query_lower) ||
-               loc.tags.iter().any(|t| t.to_lowercase().contains(&query_lower)) {
+            if loc.name.to_lowercase().contains(&query_lower)
+                || loc.description.to_lowercase().contains(&query_lower)
+                || loc
+                    .tags
+                    .iter()
+                    .any(|t| t.to_lowercase().contains(&query_lower))
+            {
                 results.push(ResearchResult {
                     id: id.clone(),
                     item_type: ResearchItemType::Location,
@@ -510,9 +522,13 @@ impl ResearchDatabase {
 
         // Search items
         for (id, item) in &self.items {
-            if item.name.to_lowercase().contains(&query_lower) ||
-               item.description.to_lowercase().contains(&query_lower) ||
-               item.tags.iter().any(|t| t.to_lowercase().contains(&query_lower)) {
+            if item.name.to_lowercase().contains(&query_lower)
+                || item.description.to_lowercase().contains(&query_lower)
+                || item
+                    .tags
+                    .iter()
+                    .any(|t| t.to_lowercase().contains(&query_lower))
+            {
                 results.push(ResearchResult {
                     id: id.clone(),
                     item_type: ResearchItemType::Item,
@@ -524,9 +540,13 @@ impl ResearchDatabase {
 
         // Search concepts
         for (id, concept) in &self.concepts {
-            if concept.name.to_lowercase().contains(&query_lower) ||
-               concept.description.to_lowercase().contains(&query_lower) ||
-               concept.tags.iter().any(|t| t.to_lowercase().contains(&query_lower)) {
+            if concept.name.to_lowercase().contains(&query_lower)
+                || concept.description.to_lowercase().contains(&query_lower)
+                || concept
+                    .tags
+                    .iter()
+                    .any(|t| t.to_lowercase().contains(&query_lower))
+            {
                 results.push(ResearchResult {
                     id: id.clone(),
                     item_type: ResearchItemType::Concept,
@@ -538,9 +558,13 @@ impl ResearchDatabase {
 
         // Search notes
         for (id, note) in &self.notes {
-            if note.title.to_lowercase().contains(&query_lower) ||
-               note.content.to_lowercase().contains(&query_lower) ||
-               note.tags.iter().any(|t| t.to_lowercase().contains(&query_lower)) {
+            if note.title.to_lowercase().contains(&query_lower)
+                || note.content.to_lowercase().contains(&query_lower)
+                || note
+                    .tags
+                    .iter()
+                    .any(|t| t.to_lowercase().contains(&query_lower))
+            {
                 results.push(ResearchResult {
                     id: id.clone(),
                     item_type: ResearchItemType::Note,
@@ -553,7 +577,7 @@ impl ResearchDatabase {
         results
     }
 
-    pub fn get_research_for_chapter(&self, chapter_id: u32) -> Vec<ResearchResult> {
+    pub fn get_research_for_chapter(&self, chapter_id: Uuid) -> Vec<ResearchResult> {
         let mut results = Vec::new();
 
         // Find linked characters
@@ -743,8 +767,10 @@ mod tests {
     fn test_link_chapter() {
         let mut db = ResearchDatabase::new();
         let mut character = Character::new("Test Character".to_string());
-        character.link_chapter(1);
-        character.link_chapter(2);
+        let chapter_id1 = Uuid::new_v4();
+        let chapter_id2 = Uuid::new_v4();
+        character.link_chapter(chapter_id1);
+        character.link_chapter(chapter_id2);
         assert_eq!(character.linked_chapters.len(), 2);
     }
 
@@ -754,7 +780,7 @@ mod tests {
         let mut character = Character::new("Hero".to_string());
         character.description = "Main protagonist".to_string();
         db.add_character(character);
-        
+
         let results = db.search("hero");
         assert_eq!(results.len(), 1);
         assert_eq!(results[0].title, "Hero");
@@ -764,10 +790,11 @@ mod tests {
     fn test_get_research_for_chapter() {
         let mut db = ResearchDatabase::new();
         let mut character = Character::new("Test Character".to_string());
-        character.link_chapter(1);
+        let chapter_id = Uuid::new_v4();
+        character.link_chapter(chapter_id);
         db.add_character(character);
-        
-        let results = db.get_research_for_chapter(1);
+
+        let results = db.get_research_for_chapter(chapter_id);
         assert_eq!(results.len(), 1);
     }
 }

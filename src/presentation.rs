@@ -1,6 +1,7 @@
+use crate::chapter::{Chapter, NodeType};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use crate::chapter::{Chapter, NodeType};
+use uuid::Uuid;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PresentationMode {
@@ -14,7 +15,7 @@ pub struct PresentationMode {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PresentationChapter {
-    pub chapter_id: u32,
+    pub chapter_id: Uuid,
     pub title: String,
     pub content: String,
     pub node_type: NodeType,
@@ -68,7 +69,7 @@ impl PresentationMode {
 
     pub fn prepare_chapters(&self, chapters: &[Chapter]) -> Vec<PresentationChapter> {
         let mut presentation_chapters = Vec::new();
-        let id_to_index: HashMap<u32, usize> = HashMap::new();
+        let mut id_to_index: HashMap<Uuid, usize> = HashMap::new();
 
         // First pass: create presentation chapters
         for chapter in chapters {
@@ -90,7 +91,7 @@ impl PresentationMode {
         // Second pass: link children
         for chapter in chapters {
             if let Some(&index) = id_to_index.get(&chapter.id) {
-                if let Some(parent_id) = chapter.parent {
+                if let Some(parent_id) = chapter.parent_id {
                     if let Some(&parent_index) = id_to_index.get(&parent_id) {
                         if parent_index < presentation_chapters.len() {
                             presentation_chapters[parent_index].children.push(index);
@@ -139,8 +140,12 @@ impl PresentationMode {
         true
     }
 
-    pub fn go_to_id(&mut self, chapter_id: u32) -> bool {
-        if let Some(index) = self.chapters.iter().position(|c| c.chapter_id == chapter_id) {
+    pub fn go_to_id(&mut self, chapter_id: Uuid) -> bool {
+        if let Some(index) = self
+            .chapters
+            .iter()
+            .position(|c| c.chapter_id == chapter_id)
+        {
             self.go_to_index(index);
             true
         } else {
@@ -205,7 +210,9 @@ impl PresentationMode {
 
     pub fn get_child_chapters(&self) -> Vec<&PresentationChapter> {
         if let Some(current) = self.get_current_chapter() {
-            current.children.iter()
+            current
+                .children
+                .iter()
                 .filter_map(|&index| self.chapters.get(index))
                 .collect()
         } else {
@@ -214,9 +221,11 @@ impl PresentationMode {
     }
 
     pub fn get_outline(&self) -> Vec<(usize, String, NodeType)> {
-        self.chapters.iter().enumerate().map(|(i, c)| {
-            (i, c.title.clone(), c.node_type)
-        }).collect()
+        self.chapters
+            .iter()
+            .enumerate()
+            .map(|(i, c)| (i, c.title.clone(), c.node_type))
+            .collect()
     }
 
     pub fn get_progress(&self) -> f64 {
@@ -243,11 +252,12 @@ impl PresentationMode {
 
     pub fn search(&self, query: &str) -> Vec<usize> {
         let query_lower = query.to_lowercase();
-        self.chapters.iter()
+        self.chapters
+            .iter()
             .enumerate()
             .filter(|(_, c)| {
-                c.title.to_lowercase().contains(&query_lower) || 
-                c.content.to_lowercase().contains(&query_lower)
+                c.title.to_lowercase().contains(&query_lower)
+                    || c.content.to_lowercase().contains(&query_lower)
             })
             .map(|(i, _)| i)
             .collect()
@@ -263,7 +273,7 @@ impl PresentationMode {
         self.go_to_id(first_child_id)
     }
 
-    pub fn jump_to_parent(&mut self, parent_map: &HashMap<u32, Option<u32>>) -> bool {
+    pub fn jump_to_parent(&mut self, parent_map: &HashMap<Uuid, Option<Uuid>>) -> bool {
         if let Some(current) = self.get_current_chapter() {
             if let Some(Some(parent_id)) = parent_map.get(&current.chapter_id) {
                 self.go_to_id(*parent_id)
@@ -278,7 +288,7 @@ impl PresentationMode {
     pub fn jump_to_sibling(&mut self, direction: Direction) -> bool {
         if let Some(current) = self.get_current_chapter() {
             let current_level = self.get_chapter_level(current.chapter_id);
-            
+
             match direction {
                 Direction::Next => {
                     for i in (self.current_index + 1)..self.chapters.len() {
@@ -299,10 +309,10 @@ impl PresentationMode {
         false
     }
 
-    fn get_chapter_level(&self, chapter_id: u32) -> u32 {
+    fn get_chapter_level(&self, chapter_id: Uuid) -> u32 {
         let mut level = 0;
         let mut current_id = Some(chapter_id);
-        
+
         while let Some(id) = current_id {
             if let Some(chapter) = self.chapters.iter().find(|c| c.chapter_id == id) {
                 current_id = self.find_parent_id(chapter.chapter_id);
@@ -313,13 +323,17 @@ impl PresentationMode {
                 break;
             }
         }
-        
+
         level
     }
 
-    fn find_parent_id(&self, chapter_id: u32) -> Option<u32> {
+    fn find_parent_id(&self, chapter_id: Uuid) -> Option<Uuid> {
         for chapter in &self.chapters {
-            if chapter.children.iter().any(|&i| self.chapters[i].chapter_id == chapter_id) {
+            if chapter
+                .children
+                .iter()
+                .any(|&i| self.chapters[i].chapter_id == chapter_id)
+            {
                 return Some(chapter.chapter_id);
             }
         }
@@ -330,12 +344,24 @@ impl PresentationMode {
         PresentationStatistics {
             total_chapters: self.chapters.len(),
             current_position: self.current_index,
-            total_words: self.chapters.iter().map(|c| c.content.split_whitespace().count()).sum(),
-            total_characters: self.chapters.iter().map(|c| c.content.chars().count()).sum(),
+            total_words: self
+                .chapters
+                .iter()
+                .map(|c| c.content.split_whitespace().count())
+                .sum(),
+            total_characters: self
+                .chapters
+                .iter()
+                .map(|c| c.content.chars().count())
+                .sum(),
             average_words_per_chapter: if self.chapters.is_empty() {
                 0
             } else {
-                self.chapters.iter().map(|c| c.content.split_whitespace().count()).sum::<usize>() / self.chapters.len()
+                self.chapters
+                    .iter()
+                    .map(|c| c.content.split_whitespace().count())
+                    .sum::<usize>()
+                    / self.chapters.len()
             },
         }
     }
@@ -402,10 +428,10 @@ mod tests {
     fn test_start_presentation() {
         let mut presentation = PresentationMode::new();
         let chapters = vec![
-            Chapter::new("Chapter 1".to_string(), NodeType::Chapter),
-            Chapter::new("Chapter 2".to_string(), NodeType::Chapter),
+            Chapter::new(NodeType::Chapter, "Chapter 1".to_string()),
+            Chapter::new(NodeType::Chapter, "Chapter 2".to_string()),
         ];
-        
+
         presentation.start(&chapters);
         assert!(presentation.active);
         assert_eq!(presentation.chapters.len(), 2);
@@ -419,7 +445,7 @@ mod tests {
             Chapter::new("Chapter 2".to_string(), NodeType::Chapter),
             Chapter::new("Chapter 3".to_string(), NodeType::Chapter),
         ];
-        
+
         presentation.start(&chapters);
         assert!(presentation.next());
         assert_eq!(presentation.current_index, 1);
@@ -434,7 +460,7 @@ mod tests {
             Chapter::new("Chapter 1".to_string(), NodeType::Chapter),
             Chapter::new("Chapter 2".to_string(), NodeType::Chapter),
         ];
-        
+
         presentation.start(&chapters);
         let progress = presentation.get_progress();
         assert_eq!(progress, 0.5);
@@ -449,7 +475,7 @@ mod tests {
         ];
         chapters[0].content = "This is the intro".to_string();
         chapters[1].content = "This is chapter one".to_string();
-        
+
         presentation.start(&chapters);
         let results = presentation.search("intro");
         assert_eq!(results.len(), 1);
@@ -460,10 +486,10 @@ mod tests {
     fn test_navigation_info() {
         let mut presentation = PresentationMode::new();
         let chapters = vec![
-            Chapter::new("Chapter 1".to_string(), NodeType::Chapter),
-            Chapter::new("Chapter 2".to_string(), NodeType::Chapter),
+            Chapter::new(NodeType::Chapter, "Chapter 1".to_string()),
+            Chapter::new(NodeType::Chapter, "Chapter 2".to_string()),
         ];
-        
+
         presentation.start(&chapters);
         let info = presentation.get_navigation_info();
         assert_eq!(info.total_chapters, 2);

@@ -63,8 +63,13 @@ impl WritingModeManager {
         self.current_mode = mode;
     }
 
-    pub fn get_mode(&self) -> WritingMode {
-        self.current_mode
+    pub fn get_current_mode(&self) -> &str {
+        match self.current_mode {
+            WritingMode::Normal => "normal",
+            WritingMode::Typewriter => "typewriter",
+            WritingMode::DistractionFree => "distraction_free",
+            WritingMode::Hemingway => "hemingway",
+        }
     }
 
     pub fn is_typewriter_mode(&self) -> bool {
@@ -80,11 +85,12 @@ impl WritingModeManager {
     }
 
     pub fn apply_typewriter_settings(&self, content: &str) -> TypewriterView {
-        let lines: Vec<&str> = content.lines().collect();
-        
+        let lines: Vec<String> = content.lines().map(|s| s.to_string()).collect();
+        let focus_line_index = lines.len() / 2;
+
         TypewriterView {
             lines,
-            focus_line_index: lines.len() / 2,
+            focus_line_index,
             padding_top: self.typewriter_settings.padding_top,
             padding_bottom: self.typewriter_settings.padding_bottom,
             show_progress: self.typewriter_settings.show_progress_indicator,
@@ -120,8 +126,11 @@ impl WritingModeManager {
 
             // Simple passive voice detection (is/are/was/were + past participle)
             let lower = sentence.to_lowercase();
-            if lower.contains("is ") || lower.contains("are ") || 
-               lower.contains("was ") || lower.contains("were ") {
+            if lower.contains("is ")
+                || lower.contains("are ")
+                || lower.contains("was ")
+                || lower.contains("were ")
+            {
                 passive_voice.push((i, sentence.to_string()));
             }
         }
@@ -137,7 +146,8 @@ impl WritingModeManager {
 
     fn calculate_readability_score(&self, content: &str) -> f64 {
         let words: Vec<&str> = content.split_whitespace().collect();
-        let sentences: Vec<&str> = content.split(&['.', '!', '?'][..])
+        let sentences: Vec<&str> = content
+            .split(&['.', '!', '?'][..])
             .filter(|s| !s.trim().is_empty())
             .collect();
         let syllables = words.iter().map(|w| self.count_syllables(w)).sum::<usize>();
@@ -149,7 +159,7 @@ impl WritingModeManager {
         // Flesch Reading Ease
         let avg_sentence_length = words.len() as f64 / sentences.len() as f64;
         let avg_syllables_per_word = syllables as f64 / words.len() as f64;
-        
+
         let score = 206.835 - (1.015 * avg_sentence_length) - (84.6 * avg_syllables_per_word);
         score.max(0.0).min(100.0)
     }
@@ -157,22 +167,22 @@ impl WritingModeManager {
     fn count_syllables(&self, word: &str) -> usize {
         let word = word.to_lowercase();
         let word = word.trim_matches(|c: char| !c.is_alphabetic());
-        
+
         if word.is_empty() {
             return 0;
         }
 
         let mut count = 0;
-        let prev_char_was_vowel = false;
+        let mut prev_char_was_vowel = false;
         let vowels = ['a', 'e', 'i', 'o', 'u', 'y'];
 
         for (i, c) in word.chars().enumerate() {
             let is_vowel = vowels.contains(&c);
-            
+
             if is_vowel && !prev_char_was_vowel {
                 count += 1;
             }
-            
+
             // Handle silent 'e' at the end
             if i == word.len() - 1 && c == 'e' && count > 1 {
                 count -= 1;
@@ -186,7 +196,7 @@ impl WritingModeManager {
 
     pub fn get_distraction_free_stylesheet(&self) -> String {
         let settings = &self.distraction_free_settings;
-        
+
         format!(
             r#"
             body {{
@@ -203,9 +213,7 @@ impl WritingModeManager {
                 font-family: Georgia, serif;
             }}
             "#,
-            settings.background_color,
-            settings.text_color,
-            settings.font_size
+            settings.background_color, settings.text_color, settings.font_size
         )
     }
 }
@@ -318,34 +326,34 @@ mod tests {
     fn test_writing_mode_manager() {
         let manager = WritingModeManager::new();
         assert_eq!(manager.get_mode(), WritingMode::Normal);
-        
+
         manager.set_mode(WritingMode::Typewriter);
         assert!(manager.is_typewriter_mode());
     }
 
     #[test]
     fn test_typewriter_mode() {
-        let manager = WritingModeManager::new();
+        let mut manager = WritingModeManager::new();
         manager.set_mode(WritingMode::Typewriter);
-        
+
         let content = "Line 1\nLine 2\nLine 3\nLine 4\nLine 5";
         let view = manager.apply_typewriter_settings(content);
-        
+
         assert_eq!(view.lines.len(), 5);
         assert_eq!(view.focus_line_index, 2);
     }
 
     #[test]
     fn test_hemingway_analysis() {
-        let manager = WritingModeManager::new();
+        let mut manager = WritingModeManager::new();
         manager.set_mode(WritingMode::Hemingway);
-        
+
         let content = "The cat quickly ran across the street. \
                        The dog was chasing it very rapidly. \
                        This is a very long sentence that contains many words and goes on for quite some time without really ending or stopping at any point in the near future.";
-        
+
         let analysis = manager.apply_hemingway_analysis(content);
-        
+
         assert!(analysis.complex_sentences.len() > 0);
         assert!(analysis.adverbs.len() > 0);
         assert!(analysis.readability_score >= 0.0 && analysis.readability_score <= 100.0);
@@ -354,7 +362,7 @@ mod tests {
     #[test]
     fn test_syllable_count() {
         let manager = WritingModeManager::new();
-        
+
         assert_eq!(manager.count_syllables("hello"), 2);
         assert_eq!(manager.count_syllables("cat"), 1);
         assert_eq!(manager.count_syllables("beautiful"), 3);
@@ -364,7 +372,7 @@ mod tests {
     fn test_distraction_free_stylesheet() {
         let manager = WritingModeManager::new();
         let css = manager.get_distraction_free_stylesheet();
-        
+
         assert!(css.contains("background-color"));
         assert!(css.contains("color"));
         assert!(css.contains("font-size"));
@@ -373,11 +381,11 @@ mod tests {
     #[test]
     fn test_readability_score() {
         let manager = WritingModeManager::new();
-        
+
         let simple_text = "The cat sat. The dog ran.";
         let score = manager.calculate_readability_score(simple_text);
         assert!(score > 80.0);
-        
+
         let complex_text = "The magnificent feline creature, having been previously seated upon the velvet cushion, decided to relocate its position to an alternative location within the room.";
         let score = manager.calculate_readability_score(complex_text);
         assert!(score < 80.0);
@@ -385,13 +393,13 @@ mod tests {
 
     #[test]
     fn test_hemingway_summary() {
-        let manager = WritingModeManager::new();
+        let mut manager = WritingModeManager::new();
         manager.set_mode(WritingMode::Hemingway);
-        
+
         let content = "The cat ran. The dog ran.";
         let analysis = manager.apply_hemingway_analysis(content);
         let summary = analysis.get_summary();
-        
+
         assert!(summary.contains("Readability Score"));
         assert!(summary.contains("Total Sentences"));
     }
@@ -399,7 +407,7 @@ mod tests {
     #[test]
     fn test_grade_level() {
         let manager = WritingModeManager::new();
-        
+
         let analysis = HemingwayAnalysis {
             complex_sentences: vec![],
             adverbs: vec![],
@@ -407,7 +415,7 @@ mod tests {
             total_sentences: 10,
             readability_score: 85.0,
         };
-        
+
         assert_eq!(analysis.get_grade_level(), "6th Grade");
     }
 }

@@ -1,11 +1,11 @@
-use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
-use chrono::{DateTime, Utc};
 use crate::project::Project;
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Snapshot {
-    pub id: String,
+    pub id: Uuid,
     pub description: String,
     pub created_at: DateTime<Utc>,
     pub project_data: String, // Serialized project data
@@ -33,9 +33,13 @@ impl SnapshotManager {
         }
     }
 
-    pub fn create_snapshot(&mut self, project: &Project, description: String) -> Result<String, String> {
-        let id = format!("snapshot_{}", Utc::now().timestamp_millis());
-        
+    pub fn create_snapshot(
+        &mut self,
+        project: &Project,
+        description: String,
+    ) -> Result<Uuid, String> {
+        let id = Uuid::new_v4();
+
         let project_data = serde_json::to_string(project)
             .map_err(|e| format!("Failed to serialize project: {}", e))?;
 
@@ -52,17 +56,17 @@ impl SnapshotManager {
 
         self.snapshots.push(snapshot);
         self.cleanup_old_snapshots();
-        
+
         Ok(id)
     }
 
-    pub fn create_auto_snapshot(&mut self, project: &Project) -> Result<Option<String>, String> {
+    pub fn create_auto_snapshot(&mut self, project: &Project) -> Result<Option<Uuid>, String> {
         if !self.auto_snapshot_enabled {
             return Ok(None);
         }
 
         let now = Utc::now();
-        
+
         // Check if we need to create an auto snapshot
         if let Some(last) = self.last_auto_snapshot {
             let hours_elapsed = (now - last).num_hours() as u32;
@@ -73,7 +77,7 @@ impl SnapshotManager {
 
         let description = format!("Auto-snapshot: {}", now.format("%Y-%m-%d %H:%M"));
         let id = self.create_snapshot(project, description)?;
-        
+
         // Mark as auto-created
         if let Some(snapshot) = self.snapshots.iter_mut().find(|s| s.id == id) {
             snapshot.auto_created = true;
@@ -83,11 +87,16 @@ impl SnapshotManager {
         Ok(Some(id))
     }
 
-    pub fn restore_snapshot(&mut self, project: &mut Project, snapshot_id: &str) -> Result<(), String> {
-        let snapshot = self.snapshots
+    pub fn restore_snapshot(
+        &mut self,
+        project: &mut Project,
+        snapshot_id: Uuid,
+    ) -> Result<(), String> {
+        let snapshot = self
+            .snapshots
             .iter()
             .find(|s| s.id == snapshot_id)
-            .ok_or_else(|| format!("Snapshot {} not found", snapshot_id))?;
+            .ok_or_else(|| format!("Snapshot {} not found", snapshot_id.to_string()))?;
 
         let restored_project: Project = serde_json::from_str(&snapshot.project_data)
             .map_err(|e| format!("Failed to deserialize snapshot: {}", e))?;
@@ -96,17 +105,18 @@ impl SnapshotManager {
         Ok(())
     }
 
-    pub fn delete_snapshot(&mut self, snapshot_id: &str) -> Result<(), String> {
-        let pos = self.snapshots
+    pub fn delete_snapshot(&mut self, snapshot_id: Uuid) -> Result<(), String> {
+        let pos = self
+            .snapshots
             .iter()
             .position(|s| s.id == snapshot_id)
-            .ok_or_else(|| format!("Snapshot {} not found", snapshot_id))?;
+            .ok_or_else(|| format!("Snapshot {} not found", snapshot_id.to_string()))?;
 
         self.snapshots.remove(pos);
         Ok(())
     }
 
-    pub fn get_snapshot(&self, snapshot_id: &str) -> Option<&Snapshot> {
+    pub fn get_snapshot(&self, snapshot_id: Uuid) -> Option<&Snapshot> {
         self.snapshots.iter().find(|s| s.id == snapshot_id)
     }
 
@@ -134,20 +144,14 @@ impl SnapshotManager {
         // Keep at most max_snapshots
         if self.snapshots.len() > self.max_snapshots {
             // Remove oldest snapshots first, but keep manual snapshots
-            let mut auto_snapshots: Vec<_> = self.snapshots
-                .iter()
-                .filter(|s| s.auto_created)
-                .collect();
-            
+            let mut auto_snapshots: Vec<_> =
+                self.snapshots.iter().filter(|s| s.auto_created).collect();
+
             auto_snapshots.sort_by_key(|s| s.created_at);
 
             let excess = self.snapshots.len() - self.max_snapshots;
-            for _ in 0..excess.min(auto_snapshots.len()) {
-                if let Some(oldest) = auto_snapshots.first() {
-                    self.snapshots.retain(|s| s.id != oldest.id);
-                    auto_snapshots.remove(0);
-                }
-            }
+            let to_remove: Vec<Uuid> = auto_snapshots.iter().take(excess).map(|s| s.id).collect();
+            self.snapshots.retain(|s| !to_remove.contains(&s.id));
         }
     }
 
@@ -160,15 +164,20 @@ impl SnapshotManager {
         self.snapshots.retain(|s| !s.auto_created);
     }
 
-    pub fn export_snapshot(&self, snapshot_id: &str) -> Result<String, String> {
-        let snapshot = self.get_snapshot(snapshot_id)
-            .ok_or_else(|| format!("Snapshot {} not found", snapshot_id))?;
+    pub fn export_snapshot(&self, snapshot_id: Uuid) -> Result<String, String> {
+        let snapshot = self
+            .get_snapshot(snapshot_id)
+            .ok_or_else(|| format!("Snapshot {} not found", snapshot_id.to_string()))?;
 
         Ok(snapshot.project_data.clone())
     }
 
-    pub fn import_snapshot(&mut self, project_data: String, description: String) -> Result<String, String> {
-        let id = format!("imported_{}", Utc::now().timestamp_millis());
+    pub fn import_snapshot(
+        &mut self,
+        project_data: String,
+        description: String,
+    ) -> Result<Uuid, String> {
+        let id = Uuid::new_v4();
         let size_bytes = project_data.len() as u64;
 
         let snapshot = Snapshot {
@@ -182,16 +191,22 @@ impl SnapshotManager {
 
         self.snapshots.push(snapshot);
         self.cleanup_old_snapshots();
-        
+
         Ok(id)
     }
 
-    pub fn compare_snapshots(&self, snapshot_id_1: &str, snapshot_id_2: &str) -> Result<SnapshotComparison, String> {
-        let snapshot1 = self.get_snapshot(snapshot_id_1)
-            .ok_or_else(|| format!("Snapshot {} not found", snapshot_id_1))?;
+    pub fn compare_snapshots(
+        &self,
+        snapshot_id_1: Uuid,
+        snapshot_id_2: Uuid,
+    ) -> Result<SnapshotComparison, String> {
+        let snapshot1 = self
+            .get_snapshot(snapshot_id_1)
+            .ok_or_else(|| format!("Snapshot {} not found", snapshot_id_1.to_string()))?;
 
-        let snapshot2 = self.get_snapshot(snapshot_id_2)
-            .ok_or_else(|| format!("Snapshot {} not found", snapshot_id_2))?;
+        let snapshot2 = self
+            .get_snapshot(snapshot_id_2)
+            .ok_or_else(|| format!("Snapshot {} not found", snapshot_id_2.to_string()))?;
 
         let project1: Project = serde_json::from_str(&snapshot1.project_data)
             .map_err(|e| format!("Failed to deserialize snapshot 1: {}", e))?;
@@ -203,8 +218,10 @@ impl SnapshotManager {
             snapshot1_id: snapshot_id_1.to_string(),
             snapshot2_id: snapshot_id_2.to_string(),
             chapter_count_diff: project2.chapters.len() as i32 - project1.chapters.len() as i32,
-            word_count_diff: project2.get_total_word_count() as i32 - project1.get_total_word_count() as i32,
-            character_count_diff: project2.get_total_character_count() as i32 - project1.get_total_character_count() as i32,
+            word_count_diff: project2.get_total_word_count() as i32
+                - project1.get_total_word_count() as i32,
+            character_count_diff: project2.get_total_character_count() as i32
+                - project1.get_total_character_count() as i32,
             modified_diff: (snapshot2.created_at - snapshot1.created_at).num_days(),
         };
 
@@ -224,7 +241,10 @@ impl SnapshotManager {
         self.auto_snapshot_interval_hours = hours;
     }
 
-    pub fn check_and_create_auto_snapshot(&mut self, project: &Project) -> Result<Option<String>, String> {
+    pub fn check_and_create_auto_snapshot(
+        &mut self,
+        project: &Project,
+    ) -> Result<Option<Uuid>, String> {
         self.create_auto_snapshot(project)
     }
 }
@@ -248,16 +268,18 @@ impl Default for SnapshotManager {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::project::Project;
     use crate::chapter::Chapter;
     use crate::chapter::NodeType;
+    use crate::project::Project;
 
     #[test]
     fn test_snapshot_creation() {
         let mut manager = SnapshotManager::new();
         let project = Project::new("Test Project".to_string());
-        
-        let id = manager.create_snapshot(&project, "Test snapshot".to_string()).unwrap();
+
+        let id = manager
+            .create_snapshot(&project, "Test snapshot".to_string())
+            .unwrap();
         assert!(!id.is_empty());
         assert_eq!(manager.get_snapshot_count(), 1);
     }
@@ -266,17 +288,19 @@ mod tests {
     fn test_snapshot_restoration() {
         let mut manager = SnapshotManager::new();
         let mut project = Project::new("Test Project".to_string());
-        let chapter = Chapter::new("Chapter 1".to_string(), NodeType::Chapter);
+        let chapter = Chapter::new(NodeType::Chapter, "Chapter 1".to_string());
         project.add_chapter(chapter);
-        
-        let snapshot_id = manager.create_snapshot(&project, "Before changes".to_string()).unwrap();
-        
+
+        let snapshot_id = manager
+            .create_snapshot(&project, "Before changes".to_string())
+            .unwrap();
+
         // Modify project
         project.name = "Modified Project".to_string();
-        
+
         // Restore snapshot
-        manager.restore_snapshot(&mut project, &snapshot_id).unwrap();
-        
+        manager.restore_snapshot(&mut project, snapshot_id).unwrap();
+
         assert_eq!(project.name, "Test Project".to_string());
     }
 
@@ -284,10 +308,10 @@ mod tests {
     fn test_auto_snapshot() {
         let mut manager = SnapshotManager::new();
         let project = Project::new("Test Project".to_string());
-        
+
         manager.auto_snapshot_interval_hours = 0; // Force auto snapshot
         let id = manager.create_auto_snapshot(&project).unwrap();
-        
+
         assert!(id.is_some());
     }
 
@@ -295,10 +319,12 @@ mod tests {
     fn test_snapshot_deletion() {
         let mut manager = SnapshotManager::new();
         let project = Project::new("Test Project".to_string());
-        
-        let id = manager.create_snapshot(&project, "Test snapshot".to_string()).unwrap();
-        manager.delete_snapshot(&id).unwrap();
-        
+
+        let id = manager
+            .create_snapshot(&project, "Test snapshot".to_string())
+            .unwrap();
+        manager.delete_snapshot(id).unwrap();
+
         assert_eq!(manager.get_snapshot_count(), 0);
     }
 
@@ -307,11 +333,13 @@ mod tests {
         let mut manager = SnapshotManager::new();
         manager.max_snapshots = 3;
         let project = Project::new("Test Project".to_string());
-        
+
         for i in 0..5 {
-            manager.create_snapshot(&project, format!("Snapshot {}", i)).unwrap();
+            manager
+                .create_snapshot(&project, format!("Snapshot {}", i))
+                .unwrap();
         }
-        
+
         // Should have at most max_snapshots
         assert!(manager.get_snapshot_count() <= manager.max_snapshots);
     }
@@ -320,18 +348,22 @@ mod tests {
     fn test_snapshot_comparison() {
         let mut manager = SnapshotManager::new();
         let mut project1 = Project::new("Test Project".to_string());
-        let chapter1 = Chapter::new("Chapter 1".to_string(), NodeType::Chapter);
+        let chapter1 = Chapter::new(NodeType::Chapter, "Chapter 1".to_string());
         project1.add_chapter(chapter1);
-        
-        let id1 = manager.create_snapshot(&project1, "Version 1".to_string()).unwrap();
-        
+
+        let id1 = manager
+            .create_snapshot(&project1, "Version 1".to_string())
+            .unwrap();
+
         // Modify project
-        let chapter2 = Chapter::new("Chapter 2".to_string(), NodeType::Chapter);
+        let chapter2 = Chapter::new(NodeType::Chapter, "Chapter 2".to_string());
         project1.add_chapter(chapter2);
-        
-        let id2 = manager.create_snapshot(&project1, "Version 2".to_string()).unwrap();
-        
-        let comparison = manager.compare_snapshots(&id1, &id2).unwrap();
+
+        let id2 = manager
+            .create_snapshot(&project1, "Version 2".to_string())
+            .unwrap();
+
+        let comparison = manager.compare_snapshots(id1, id2).unwrap();
         assert_eq!(comparison.chapter_count_diff, 1);
     }
 }

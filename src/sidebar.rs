@@ -1,15 +1,16 @@
+use crate::chapter::{Chapter, NodeType};
+use crate::project::Project;
 use eframe::egui;
 use std::sync::{Arc, Mutex};
-use crate::project::{Project, Chapter, NodeType};
-use crate::ViewState;
+use uuid::Uuid;
 
 #[derive(Clone)]
 pub struct Sidebar {
     pub visible: bool,
     pub width: f32,
     pub current_view: SidebarView,
-    pub selected_chapter_id: Option<u32>,
-    pub expanded_nodes: std::collections::HashSet<u32>,
+    pub selected_chapter_id: Option<Uuid>,
+    pub expanded_nodes: std::collections::HashSet<Uuid>,
     pub filter_text: String,
     pub show_word_counts: bool,
     pub show_progress: bool,
@@ -41,31 +42,31 @@ impl Default for Sidebar {
 #[derive(Clone)]
 pub struct SidebarAction {
     pub action_type: SidebarActionType,
-    pub chapter_id: Option<u32>,
+    pub chapter_id: Option<Uuid>,
 }
 
 #[derive(Clone, Debug)]
 pub enum SidebarActionType {
-    SelectChapter(u32),
+    SelectChapter(Uuid),
     AddChapter,
-    DeleteChapter(u32),
-    RenameChapter(u32),
-    MoveChapterUp(u32),
-    MoveChapterDown(u32),
-    ToggleChapterExpansion(u32),
-    SetChapterType(u32, NodeType),
-    AddBookmark(u32),
-    SearchInChapter(u32),
+    DeleteChapter(Uuid),
+    RenameChapter(Uuid),
+    MoveChapterUp(Uuid),
+    MoveChapterDown(Uuid),
+    ToggleChapterExpansion(Uuid),
+    SetChapterType(Uuid, NodeType),
+    AddBookmark(Uuid),
+    SearchInChapter(Uuid),
 }
 
 impl Sidebar {
     pub fn new() -> Self {
         Self::default()
     }
-    
+
     pub fn show(&mut self, ui: &mut egui::Ui, project: &Arc<Mutex<Project>>) -> Vec<SidebarAction> {
         let mut actions = Vec::new();
-        
+
         // Sidebar header
         ui.horizontal(|ui| {
             ui.heading("Navigator");
@@ -75,43 +76,55 @@ impl Sidebar {
                 }
             });
         });
-        
+
         ui.separator();
-        
+
         // View tabs
         ui.horizontal(|ui| {
-            if ui.selectable_label(self.current_view == SidebarView::Chapters, "Chapters").clicked() {
+            if ui
+                .selectable_label(self.current_view == SidebarView::Chapters, "Chapters")
+                .clicked()
+            {
                 self.current_view = SidebarView::Chapters;
             }
-            if ui.selectable_label(self.current_view == SidebarView::Outline, "Outline").clicked() {
+            if ui
+                .selectable_label(self.current_view == SidebarView::Outline, "Outline")
+                .clicked()
+            {
                 self.current_view = SidebarView::Outline;
             }
-            if ui.selectable_label(self.current_view == SidebarView::Bookmarks, "Bookmarks").clicked() {
+            if ui
+                .selectable_label(self.current_view == SidebarView::Bookmarks, "Bookmarks")
+                .clicked()
+            {
                 self.current_view = SidebarView::Bookmarks;
             }
-            if ui.selectable_label(self.current_view == SidebarView::Search, "Search").clicked() {
+            if ui
+                .selectable_label(self.current_view == SidebarView::Search, "Search")
+                .clicked()
+            {
                 self.current_view = SidebarView::Search;
             }
         });
-        
+
         ui.separator();
-        
+
         // Filter input
         ui.horizontal(|ui| {
             ui.label("🔍");
             let response = ui.add(
                 egui::TextEdit::singleline(&mut self.filter_text)
                     .hint_text("Filter chapters...")
-                    .desired_width(f32::INFINITY)
+                    .desired_width(f32::INFINITY),
             );
-            
+
             if response.changed() {
                 // Filter applied
             }
         });
-        
+
         ui.separator();
-        
+
         // Content based on current view
         match self.current_view {
             SidebarView::Chapters => {
@@ -127,25 +140,34 @@ impl Sidebar {
                 actions.extend(self.show_search_view(ui, project));
             }
         }
-        
+
         // Sidebar footer with stats
         ui.separator();
         self.show_sidebar_footer(ui, project);
-        
+
         actions
     }
-    
-    fn show_chapters_view(&mut self, ui: &mut egui::Ui, project: &Arc<Mutex<Project>>) -> Vec<SidebarAction> {
+
+    fn show_chapters_view(
+        &mut self,
+        ui: &mut egui::Ui,
+        project: &Arc<Mutex<Project>>,
+    ) -> Vec<SidebarAction> {
         let mut actions = Vec::new();
-        
+
         let project_guard = project.lock().unwrap();
-        let filtered_chapters: Vec<_> = project_guard.chapters.iter()
+        let filtered_chapters: Vec<_> = project_guard
+            .chapters
+            .iter()
             .filter(|chapter| {
-                self.filter_text.is_empty() || 
-                chapter.title.to_lowercase().contains(&self.filter_text.to_lowercase())
+                self.filter_text.is_empty()
+                    || chapter
+                        .title
+                        .to_lowercase()
+                        .contains(&self.filter_text.to_lowercase())
             })
             .collect();
-        
+
         // Add chapter button
         if ui.add(egui::Button::new("+ Add Chapter").small()).clicked() {
             actions.push(SidebarAction {
@@ -153,41 +175,42 @@ impl Sidebar {
                 chapter_id: None,
             });
         }
-        
+
         ui.separator();
-        
+
         // Chapter tree
         egui::ScrollArea::vertical().show(ui, |ui| {
             for chapter in &filtered_chapters {
                 let is_selected = self.selected_chapter_id == Some(chapter.id);
                 let is_expanded = self.expanded_nodes.contains(&chapter.id);
-                
+
                 let mut chapter_ui = |ui: &mut egui::Ui| {
                     // Chapter icon based on type
                     let icon = match chapter.node_type {
-                        NodeType::PlotPoint => "📍",
+                        NodeType::Chapter => "📝",
                         NodeType::Character => "👤",
                         NodeType::Location => "📍",
-                        NodeType::Theme => "🎨",
-                        NodeType::Conflict => "⚡",
-                        NodeType::Resolution => "✨",
+                        NodeType::Idea => "💡",
+                        NodeType::Section => "📄",
+                        NodeType::Part => "📚",
                     };
-                    
+
                     ui.horizontal(|ui| {
                         // Expand/collapse button
-                        if ui.add(egui::Button::new(if is_expanded { "▼" } else { "▶" }).small()).clicked() {
+                        if ui
+                            .add(egui::Button::new(if is_expanded { "▼" } else { "▶" }).small())
+                            .clicked()
+                        {
                             actions.push(SidebarAction {
                                 action_type: SidebarActionType::ToggleChapterExpansion(chapter.id),
                                 chapter_id: Some(chapter.id),
                             });
                         }
-                        
+
                         // Chapter selection
-                        let response = ui.selectable_label(
-                            is_selected,
-                            format!("{} {}", icon, chapter.title)
-                        );
-                        
+                        let response =
+                            ui.selectable_label(is_selected, format!("{} {}", icon, chapter.title));
+
                         if response.clicked() {
                             self.selected_chapter_id = Some(chapter.id);
                             actions.push(SidebarAction {
@@ -195,7 +218,7 @@ impl Sidebar {
                                 chapter_id: Some(chapter.id),
                             });
                         }
-                        
+
                         // Chapter controls
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             if ui.add(egui::Button::new("⋯").small()).clicked() {
@@ -203,7 +226,7 @@ impl Sidebar {
                             }
                         });
                     });
-                    
+
                     // Chapter details (if expanded)
                     if is_expanded {
                         ui.indent("chapter_details", |ui| {
@@ -211,12 +234,16 @@ impl Sidebar {
                                 let word_count = chapter.content.split_whitespace().count();
                                 ui.label(format!("📊 {} words", word_count));
                             }
-                            
+
                             if self.show_progress {
-                                let progress = if chapter.content.is_empty() { 0.0 } else { 100.0 };
+                                let progress = if chapter.content.is_empty() {
+                                    0.0
+                                } else {
+                                    100.0
+                                };
                                 ui.add(egui::ProgressBar::new(progress / 100.0).show_percentage());
                             }
-                            
+
                             // Quick actions
                             ui.horizontal(|ui| {
                                 if ui.add(egui::Button::new("Edit").small()).clicked() {
@@ -238,7 +265,7 @@ impl Sidebar {
                         });
                     }
                 };
-                
+
                 // Draw chapter row with background
                 let response = egui::Frame::none()
                     .fill(if is_selected {
@@ -247,7 +274,7 @@ impl Sidebar {
                         egui::Color32::TRANSPARENT
                     })
                     .show(ui, chapter_ui);
-                
+
                 // Handle double-click for rename
                 if response.response.double_clicked() {
                     actions.push(SidebarAction {
@@ -257,30 +284,37 @@ impl Sidebar {
                 }
             }
         });
-        
+
         actions
     }
-    
-    fn show_outline_view(&mut self, ui: &mut egui::Ui, project: &Arc<Mutex<Project>>) -> Vec<SidebarAction> {
+
+    fn show_outline_view(
+        &mut self,
+        ui: &mut egui::Ui,
+        project: &Arc<Mutex<Project>>,
+    ) -> Vec<SidebarAction> {
         let mut actions = Vec::new();
-        
+
         let project_guard = project.lock().unwrap();
-        
+
         ui.heading("Story Outline");
-        
+
         egui::ScrollArea::vertical().show(ui, |ui| {
             // Group chapters by type
             let mut by_type = std::collections::HashMap::new();
             for chapter in &project_guard.chapters {
-                by_type.entry(chapter.node_type).or_insert_with(Vec::new).push(chapter);
+                by_type
+                    .entry(chapter.node_type)
+                    .or_insert_with(Vec::new)
+                    .push(chapter);
             }
-            
+
             for (node_type, chapters) in by_type {
                 ui.collapsing(format!("{:?} ({})", node_type, chapters.len()), |ui| {
                     for chapter in chapters {
                         ui.horizontal(|ui| {
                             let is_selected = self.selected_chapter_id == Some(chapter.id);
-                            
+
                             if ui.selectable_label(is_selected, &chapter.title).clicked() {
                                 self.selected_chapter_id = Some(chapter.id);
                                 actions.push(SidebarAction {
@@ -293,34 +327,42 @@ impl Sidebar {
                 });
             }
         });
-        
+
         actions
     }
-    
-    fn show_bookmarks_view(&mut self, ui: &mut egui::Ui, project: &Arc<Mutex<Project>>) -> Vec<SidebarAction> {
+
+    fn show_bookmarks_view(
+        &mut self,
+        ui: &mut egui::Ui,
+        project: &Arc<Mutex<Project>>,
+    ) -> Vec<SidebarAction> {
         let mut actions = Vec::new();
-        
+
         ui.heading("Bookmarks");
-        
+
         ui.horizontal(|ui| {
             if ui.add(egui::Button::new("Clear All").small()).clicked() {
                 // Clear all bookmarks
             }
         });
-        
+
         ui.separator();
-        
+
         // TODO: Implement bookmarks system
         ui.label("No bookmarks yet. Click 📌 in chapters to add bookmarks.");
-        
+
         actions
     }
-    
-    fn show_search_view(&mut self, ui: &mut egui::Ui, project: &Arc<Mutex<Project>>) -> Vec<SidebarAction> {
+
+    fn show_search_view(
+        &mut self,
+        ui: &mut egui::Ui,
+        project: &Arc<Mutex<Project>>,
+    ) -> Vec<SidebarAction> {
         let mut actions = Vec::new();
-        
+
         ui.heading("Search");
-        
+
         // Search input
         let mut search_query = String::new();
         ui.horizontal(|ui| {
@@ -328,52 +370,62 @@ impl Sidebar {
             let response = ui.add(
                 egui::TextEdit::singleline(&mut search_query)
                     .hint_text("Search in project...")
-                    .desired_width(f32::INFINITY)
+                    .desired_width(f32::INFINITY),
             );
-            
+
             if ui.add(egui::Button::new("Search").small()).clicked() {
                 // Perform search
             }
         });
-        
+
         ui.separator();
-        
+
         // Search results would go here
         ui.label("Enter search query to find content across all chapters.");
-        
+
         actions
     }
-    
+
     fn show_sidebar_footer(&self, ui: &mut egui::Ui, project: &Arc<Mutex<Project>>) {
         ui.horizontal(|ui| {
-            if ui.checkbox(&mut self.show_word_counts.clone(), "Words").changed() {
+            if ui
+                .checkbox(&mut self.show_word_counts.clone(), "Words")
+                .changed()
+            {
                 // Toggle word counts
             }
-            
-            if ui.checkbox(&mut self.show_progress.clone(), "Progress").changed() {
+
+            if ui
+                .checkbox(&mut self.show_progress.clone(), "Progress")
+                .changed()
+            {
                 // Toggle progress bars
             }
         });
-        
+
         ui.separator();
-        
+
         // Project statistics
         let project_guard = project.lock().unwrap();
-        let total_words: usize = project_guard.chapters.iter()
+        let total_words: usize = project_guard
+            .chapters
+            .iter()
             .map(|c| c.content.split_whitespace().count())
             .sum();
-        
-        let completed_chapters = project_guard.chapters.iter()
+
+        let completed_chapters = project_guard
+            .chapters
+            .iter()
             .filter(|c| !c.content.is_empty())
             .count();
-        
+
         ui.vertical(|ui| {
             ui.label(format!("📚 {} chapters", project_guard.chapters.len()));
             ui.label(format!("📊 {} total words", total_words));
             ui.label(format!("✅ {} completed", completed_chapters));
         });
     }
-    
+
     pub fn handle_action(&mut self, action: &SidebarAction) {
         match &action.action_type {
             SidebarActionType::SelectChapter(chapter_id) => {
@@ -392,8 +444,8 @@ impl Sidebar {
 }
 
 pub struct ChapterTreeView {
-    pub root_chapters: Vec<u32>,
-    pub chapter_children: std::collections::HashMap<u32, Vec<u32>>,
+    pub root_chapters: Vec<Uuid>,
+    pub chapter_children: std::collections::HashMap<Uuid, Vec<Uuid>>,
 }
 
 impl ChapterTreeView {
@@ -403,27 +455,28 @@ impl ChapterTreeView {
             chapter_children: std::collections::HashMap::new(),
         }
     }
-    
+
     pub fn build_tree(&mut self, chapters: &[Chapter]) {
         self.root_chapters.clear();
         self.chapter_children.clear();
-        
+
         // For now, treat all chapters as root (no hierarchy)
         for chapter in chapters {
             self.root_chapters.push(chapter.id);
             self.chapter_children.insert(chapter.id, Vec::new());
         }
-        
+
         // TODO: Implement proper hierarchy based on connections/relationships
     }
-    
-    pub fn get_children(&self, chapter_id: u32) -> &[u32] {
-        self.chapter_children.get(&chapter_id)
+
+    pub fn get_children(&self, chapter_id: Uuid) -> &[Uuid] {
+        self.chapter_children
+            .get(&chapter_id)
             .map(|v| v.as_slice())
             .unwrap_or(&[])
     }
-    
-    pub fn is_root(&self, chapter_id: u32) -> bool {
+
+    pub fn is_root(&self, chapter_id: Uuid) -> bool {
         self.root_chapters.contains(&chapter_id)
     }
 }

@@ -1,6 +1,8 @@
-use serde::{Deserialize, Serialize};
 use crate::chapter::{Chapter, NodeType};
+use egui::{Color32, Vec2};
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use uuid::Uuid;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct StoryTemplate {
@@ -54,6 +56,7 @@ pub enum Difficulty {
     Advanced,
 }
 
+#[derive(Clone, Debug)]
 pub struct TemplateManager {
     templates: HashMap<String, StoryTemplate>,
 }
@@ -196,7 +199,8 @@ impl TemplateManager {
         let hero_journey = StoryTemplate {
             id: "heros_journey".to_string(),
             name: "Hero's Journey".to_string(),
-            description: "Joseph Campbell's monomyth structure following the hero's transformation".to_string(),
+            description: "Joseph Campbell's monomyth structure following the hero's transformation"
+                .to_string(),
             category: TemplateCategory::Novel,
             chapters: vec![
                 TemplateChapter {
@@ -224,14 +228,16 @@ impl TemplateManager {
                     title: "Meeting the Mentor".to_string(),
                     node_type: NodeType::Chapter,
                     position: (400.0, 300.0),
-                    content: "The hero encounters a mentor who provides guidance or tools.".to_string(),
+                    content: "The hero encounters a mentor who provides guidance or tools."
+                        .to_string(),
                     notes: "Establish the mentor figure".to_string(),
                 },
                 TemplateChapter {
                     title: "Crossing the Threshold".to_string(),
                     node_type: NodeType::Chapter,
                     position: (400.0, 400.0),
-                    content: "The hero leaves the ordinary world and enters the special world.".to_string(),
+                    content: "The hero leaves the ordinary world and enters the special world."
+                        .to_string(),
                     notes: "Point of no return".to_string(),
                 },
                 TemplateChapter {
@@ -252,7 +258,8 @@ impl TemplateManager {
                     title: "The Ordeal".to_string(),
                     node_type: NodeType::Chapter,
                     position: (400.0, 700.0),
-                    content: "The hero faces a life-or-death situation at the story's climax.".to_string(),
+                    content: "The hero faces a life-or-death situation at the story's climax."
+                        .to_string(),
                     notes: "The central crisis of the story".to_string(),
                 },
                 TemplateChapter {
@@ -266,7 +273,8 @@ impl TemplateManager {
                     title: "The Road Back".to_string(),
                     node_type: NodeType::Chapter,
                     position: (400.0, 900.0),
-                    content: "The hero must return to the ordinary world with the reward.".to_string(),
+                    content: "The hero must return to the ordinary world with the reward."
+                        .to_string(),
                     notes: "Journey home with new complications".to_string(),
                 },
                 TemplateChapter {
@@ -285,24 +293,76 @@ impl TemplateManager {
                 },
             ],
             connections: vec![
-                TemplateConnection { from_title: "Ordinary World".to_string(), to_title: "Call to Adventure".to_string(), style: "curved".to_string() },
-                TemplateConnection { from_title: "Call to Adventure".to_string(), to_title: "Refusal of the Call".to_string(), style: "curved".to_string() },
-                TemplateConnection { from_title: "Refusal of the Call".to_string(), to_title: "Meeting the Mentor".to_string(), style: "curved".to_string() },
-                TemplateConnection { from_title: "Meeting the Mentor".to_string(), to_title: "Crossing the Threshold".to_string(), style: "curved".to_string() },
-                TemplateConnection { from_title: "Crossing the Threshold".to_string(), to_title: "Tests, Allies, Enemies".to_string(), style: "curved".to_string() },
-                TemplateConnection { from_title: "Tests, Allies, Enemies".to_string(), to_title: "Approach to Inmost Cave".to_string(), style: "curved".to_string() },
-                TemplateConnection { from_title: "Approach to Inmost Cave".to_string(), to_title: "The Ordeal".to_string(), style: "curved".to_string() },
-                TemplateConnection { from_title: "The Ordeal".to_string(), to_title: "Reward (Seizing the Sword)".to_string(), style: "curved".to_string() },
-                TemplateConnection { from_title: "Reward (Seizing the Sword)".to_string(), to_title: "The Road Back".to_string(), style: "curved".to_string() },
-                TemplateConnection { from_title: "The Road Back".to_string(), to_title: "Resurrection".to_string(), style: "curved".to_string() },
-                TemplateConnection { from_title: "Resurrection".to_string(), to_title: "Return with Elixir".to_string(), style: "curved".to_string() },
+                TemplateConnection {
+                    from_title: "Ordinary World".to_string(),
+                    to_title: "Call to Adventure".to_string(),
+                    style: "curved".to_string(),
+                },
+                TemplateConnection {
+                    from_title: "Call to Adventure".to_string(),
+                    to_title: "Refusal of the Call".to_string(),
+                    style: "curved".to_string(),
+                },
+                TemplateConnection {
+                    from_title: "Refusal of the Call".to_string(),
+                    to_title: "Meeting the Mentor".to_string(),
+                    style: "curved".to_string(),
+                },
+                TemplateConnection {
+                    from_title: "Meeting the Mentor".to_string(),
+                    to_title: "Crossing the Threshold".to_string(),
+                    style: "curved".to_string(),
+                },
+                TemplateConnection {
+                    from_title: "Crossing the Threshold".to_string(),
+                    to_title: "Tests, Allies, Enemies".to_string(),
+                    style: "curved".to_string(),
+                },
+                TemplateConnection {
+                    from_title: "Tests, Allies, Enemies".to_string(),
+                    to_title: "Approach to Inmost Cave".to_string(),
+                    style: "curved".to_string(),
+                },
+                TemplateConnection {
+                    from_title: "Approach to Inmost Cave".to_string(),
+                    to_title: "The Ordeal".to_string(),
+                    style: "curved".to_string(),
+                },
+                TemplateConnection {
+                    from_title: "The Ordeal".to_string(),
+                    to_title: "Reward (Seizing the Sword)".to_string(),
+                    style: "curved".to_string(),
+                },
+                TemplateConnection {
+                    from_title: "Reward (Seizing the Sword)".to_string(),
+                    to_title: "The Road Back".to_string(),
+                    style: "curved".to_string(),
+                },
+                TemplateConnection {
+                    from_title: "The Road Back".to_string(),
+                    to_title: "Resurrection".to_string(),
+                    style: "curved".to_string(),
+                },
+                TemplateConnection {
+                    from_title: "Resurrection".to_string(),
+                    to_title: "Return with Elixir".to_string(),
+                    style: "curved".to_string(),
+                },
             ],
             metadata: TemplateMetadata {
                 author: "Joseph Campbell".to_string(),
                 difficulty: Difficulty::Intermediate,
                 estimated_words: 100000,
-                genres: vec!["Fantasy".to_string(), "Adventure".to_string(), "Mythology".to_string()],
-                tags: vec!["myth".to_string(), "adventure".to_string(), "transformation".to_string()],
+                genres: vec![
+                    "Fantasy".to_string(),
+                    "Adventure".to_string(),
+                    "Mythology".to_string(),
+                ],
+                tags: vec![
+                    "myth".to_string(),
+                    "adventure".to_string(),
+                    "transformation".to_string(),
+                ],
             },
         };
 
@@ -312,14 +372,16 @@ impl TemplateManager {
         let save_cat = StoryTemplate {
             id: "save_the_cat".to_string(),
             name: "Save the Cat".to_string(),
-            description: "Blake Snyder's screenwriting structure for compelling storytelling".to_string(),
+            description: "Blake Snyder's screenwriting structure for compelling storytelling"
+                .to_string(),
             category: TemplateCategory::Screenplay,
             chapters: vec![
                 TemplateChapter {
                     title: "Opening Image".to_string(),
                     node_type: NodeType::Chapter,
                     position: (400.0, 100.0),
-                    content: "A visual that represents the struggle and tone of the story.".to_string(),
+                    content: "A visual that represents the struggle and tone of the story."
+                        .to_string(),
                     notes: "Set the mood and theme".to_string(),
                 },
                 TemplateChapter {
@@ -333,7 +395,8 @@ impl TemplateManager {
                     title: "Set-Up".to_string(),
                     node_type: NodeType::Chapter,
                     position: (400.0, 250.0),
-                    content: "Establish the hero's world and flaws before the adventure.".to_string(),
+                    content: "Establish the hero's world and flaws before the adventure."
+                        .to_string(),
                     notes: "Show what's missing in hero's life".to_string(),
                 },
                 TemplateChapter {
@@ -348,101 +411,165 @@ impl TemplateManager {
                     node_type: NodeType::Chapter,
                     position: (400.0, 400.0),
                     content: "The hero hesitates, fearing the journey ahead.".to_string(),
-                    notes: "Show the stakes and fear", 
+                    notes: "Show the stakes and fear".to_string(),
                 },
                 TemplateChapter {
                     title: "Break into Two".to_string(),
                     node_type: NodeType::Chapter,
                     position: (400.0, 500.0),
-                    content: "The hero leaves the comfortable world and enters the adventure.".to_string(),
-                    notes: "Point of no return",
+                    content: "The hero leaves the comfortable world and enters the adventure."
+                        .to_string(),
+                    notes: "Point of no return".to_string(),
                 },
                 TemplateChapter {
                     title: "B Story".to_string(),
                     node_type: NodeType::Chapter,
                     position: (200.0, 600.0),
                     content: "Introduction of a secondary story, often a love story.".to_string(),
-                    notes: "Carries the theme",
+                    notes: "Carries the theme".to_string(),
                 },
                 TemplateChapter {
                     title: "Fun and Games".to_string(),
                     node_type: NodeType::Chapter,
                     position: (400.0, 650.0),
                     content: "The hero explores the new world and faces challenges.".to_string(),
-                    notes: "The promise of the premise",
+                    notes: "The promise of the premise".to_string(),
                 },
                 TemplateChapter {
                     title: "Midpoint".to_string(),
                     node_type: NodeType::Chapter,
                     position: (600.0, 700.0),
                     content: "False victory or defeat that raises the stakes.".to_string(),
-                    notes: "Story direction changes",
+                    notes: "Story direction changes".to_string(),
                 },
                 TemplateChapter {
                     title: "Bad Guys Close In".to_string(),
                     node_type: NodeType::Chapter,
                     position: (400.0, 800.0),
                     content: "The hero faces internal and external pressures.".to_string(),
-                    notes: "Building tension and crisis",
+                    notes: "Building tension and crisis".to_string(),
                 },
                 TemplateChapter {
                     title: "All Is Lost".to_string(),
                     node_type: NodeType::Chapter,
                     position: (200.0, 900.0),
                     content: "The hero hits rock bottom and experiences a major loss.".to_string(),
-                    notes: "The lowest point",
+                    notes: "The lowest point".to_string(),
                 },
                 TemplateChapter {
                     title: "Dark Night of the Soul".to_string(),
                     node_type: NodeType::Chapter,
                     position: (400.0, 950.0),
                     content: "The hero processes the loss and finds hope.".to_string(),
-                    notes: "Internal reflection",
+                    notes: "Internal reflection".to_string(),
                 },
                 TemplateChapter {
                     title: "Break into Three".to_string(),
                     node_type: NodeType::Chapter,
                     position: (600.0, 1000.0),
-                    content: "The hero finds the solution and prepares for the final confrontation.".to_string(),
-                    notes: "Turning point toward resolution",
+                    content:
+                        "The hero finds the solution and prepares for the final confrontation."
+                            .to_string(),
+                    notes: "Turning point toward resolution".to_string(),
                 },
                 TemplateChapter {
                     title: "Finale".to_string(),
                     node_type: NodeType::Chapter,
                     position: (400.0, 1100.0),
                     content: "The hero faces the final challenge and triumphs.".to_string(),
-                    notes: "Climax and resolution",
+                    notes: "Climax and resolution".to_string(),
                 },
                 TemplateChapter {
                     title: "Final Image".to_string(),
                     node_type: NodeType::Chapter,
                     position: (400.0, 1200.0),
-                    content: "A visual contrast to the opening, showing the hero's transformation.".to_string(),
-                    notes: "Demonstrate the change",
+                    content: "A visual contrast to the opening, showing the hero's transformation."
+                        .to_string(),
+                    notes: "Demonstrate the change".to_string(),
                 },
             ],
             connections: vec![
-                TemplateConnection { from_title: "Opening Image".to_string(), to_title: "Theme Stated".to_string(), style: "curved".to_string() },
-                TemplateConnection { from_title: "Theme Stated".to_string(), to_title: "Set-Up".to_string(), style: "curved".to_string() },
-                TemplateConnection { from_title: "Set-Up".to_string(), to_title: "Catalyst".to_string(), style: "curved".to_string() },
-                TemplateConnection { from_title: "Catalyst".to_string(), to_title: "Debate".to_string(), style: "curved".to_string() },
-                TemplateConnection { from_title: "Debate".to_string(), to_title: "Break into Two".to_string(), style: "curved".to_string() },
-                TemplateConnection { from_title: "Break into Two".to_string(), to_title: "B Story".to_string(), style: "curved".to_string() },
-                TemplateConnection { from_title: "B Story".to_string(), to_title: "Fun and Games".to_string(), style: "curved".to_string() },
-                TemplateConnection { from_title: "Fun and Games".to_string(), to_title: "Midpoint".to_string(), style: "curved".to_string() },
-                TemplateConnection { from_title: "Midpoint".to_string(), to_title: "Bad Guys Close In".to_string(), style: "curved".to_string() },
-                TemplateConnection { from_title: "Bad Guys Close In".to_string(), to_title: "All Is Lost".to_string(), style: "curved".to_string() },
-                TemplateConnection { from_title: "All Is Lost".to_string(), to_title: "Dark Night of the Soul".to_string(), style: "curved".to_string() },
-                TemplateConnection { from_title: "Dark Night of the Soul".to_string(), to_title: "Break into Three".to_string(), style: "curved".to_string() },
-                TemplateConnection { from_title: "Break into Three".to_string(), to_title: "Finale".to_string(), style: "curved".to_string() },
-                TemplateConnection { from_title: "Finale".to_string(), to_title: "Final Image".to_string(), style: "curved".to_string() },
+                TemplateConnection {
+                    from_title: "Opening Image".to_string(),
+                    to_title: "Theme Stated".to_string(),
+                    style: "curved".to_string(),
+                },
+                TemplateConnection {
+                    from_title: "Theme Stated".to_string(),
+                    to_title: "Set-Up".to_string(),
+                    style: "curved".to_string(),
+                },
+                TemplateConnection {
+                    from_title: "Set-Up".to_string(),
+                    to_title: "Catalyst".to_string(),
+                    style: "curved".to_string(),
+                },
+                TemplateConnection {
+                    from_title: "Catalyst".to_string(),
+                    to_title: "Debate".to_string(),
+                    style: "curved".to_string(),
+                },
+                TemplateConnection {
+                    from_title: "Debate".to_string(),
+                    to_title: "Break into Two".to_string(),
+                    style: "curved".to_string(),
+                },
+                TemplateConnection {
+                    from_title: "Break into Two".to_string(),
+                    to_title: "B Story".to_string(),
+                    style: "curved".to_string(),
+                },
+                TemplateConnection {
+                    from_title: "B Story".to_string(),
+                    to_title: "Fun and Games".to_string(),
+                    style: "curved".to_string(),
+                },
+                TemplateConnection {
+                    from_title: "Fun and Games".to_string(),
+                    to_title: "Midpoint".to_string(),
+                    style: "curved".to_string(),
+                },
+                TemplateConnection {
+                    from_title: "Midpoint".to_string(),
+                    to_title: "Bad Guys Close In".to_string(),
+                    style: "curved".to_string(),
+                },
+                TemplateConnection {
+                    from_title: "Bad Guys Close In".to_string(),
+                    to_title: "All Is Lost".to_string(),
+                    style: "curved".to_string(),
+                },
+                TemplateConnection {
+                    from_title: "All Is Lost".to_string(),
+                    to_title: "Dark Night of the Soul".to_string(),
+                    style: "curved".to_string(),
+                },
+                TemplateConnection {
+                    from_title: "Dark Night of the Soul".to_string(),
+                    to_title: "Break into Three".to_string(),
+                    style: "curved".to_string(),
+                },
+                TemplateConnection {
+                    from_title: "Break into Three".to_string(),
+                    to_title: "Finale".to_string(),
+                    style: "curved".to_string(),
+                },
+                TemplateConnection {
+                    from_title: "Finale".to_string(),
+                    to_title: "Final Image".to_string(),
+                    style: "curved".to_string(),
+                },
             ],
             metadata: TemplateMetadata {
                 author: "Blake Snyder".to_string(),
                 difficulty: Difficulty::Intermediate,
                 estimated_words: 90000,
                 genres: vec!["Screenplay".to_string(), "Commercial".to_string()],
-                tags: vec!["screenwriting".to_string(), "structure".to_string(), "commercial".to_string()],
+                tags: vec![
+                    "screenwriting".to_string(),
+                    "structure".to_string(),
+                    "commercial".to_string(),
+                ],
             },
         };
 
@@ -458,7 +585,8 @@ impl TemplateManager {
     }
 
     pub fn get_templates_by_category(&self, category: TemplateCategory) -> Vec<&StoryTemplate> {
-        self.templates.values()
+        self.templates
+            .values()
             .filter(|t| t.category == category)
             .collect()
     }
@@ -475,21 +603,25 @@ impl TemplateManager {
         self.templates.remove(id).is_some()
     }
 
-    pub fn apply_template(&self, id: &str) -> Result<(Vec<Chapter>, Vec<crate::chapter::Connection>), String> {
-        let template = self.get_template(id)
+    pub fn apply_template(
+        &self,
+        id: &str,
+    ) -> Result<(Vec<Chapter>, Vec<crate::connections::Connection>), String> {
+        let template = self
+            .get_template(id)
             .ok_or_else(|| format!("Template {} not found", id))?;
 
         let mut chapters = Vec::new();
-        let mut title_to_id: HashMap<String, u32> = HashMap::new();
+        let mut title_to_id: HashMap<String, Uuid> = HashMap::new();
 
         // Create chapters
-        for (i, template_chapter) in template.chapters.iter().enumerate() {
-            let mut chapter = Chapter::new(template_chapter.title.clone(), template_chapter.node_type);
-            chapter.x = template_chapter.position.0;
-            chapter.y = template_chapter.position.1;
+        for template_chapter in &template.chapters {
+            let mut chapter =
+                Chapter::new(template_chapter.node_type, template_chapter.title.clone());
+            chapter.position = Vec2::new(template_chapter.position.0, template_chapter.position.1);
             chapter.content = template_chapter.content.clone();
-            chapter.id = i as u32;
-            
+            // id is already set in Chapter::new()
+
             title_to_id.insert(template_chapter.title.clone(), chapter.id);
             chapters.push(chapter);
         }
@@ -499,13 +631,18 @@ impl TemplateManager {
         for template_conn in &template.connections {
             if let (Some(&from_id), Some(&to_id)) = (
                 title_to_id.get(&template_conn.from_title),
-                title_to_id.get(&template_conn.to_title)
+                title_to_id.get(&template_conn.to_title),
             ) {
-                connections.push(crate::chapter::Connection {
+                connections.push(crate::connections::Connection {
+                    hovered: false,
+                    selected: false,
+                    id: Uuid::new_v4(),
+                    source_id: from_id,
                     target_id: to_id,
-                    style: template_conn.style.clone(),
-                    color: "#808080".to_string(),
-                    width: 2.0,
+                    style: crate::connections::ConnectionStyle::Curved,
+                    color: Color32::GRAY,
+                    thickness: 2.0,
+                    show_arrow: true,
                 });
             }
         }
@@ -515,12 +652,19 @@ impl TemplateManager {
 
     pub fn search_templates(&self, query: &str) -> Vec<&StoryTemplate> {
         let query_lower = query.to_lowercase();
-        self.templates.values()
+        self.templates
+            .values()
             .filter(|t| {
-                t.name.to_lowercase().contains(&query_lower) ||
-                t.description.to_lowercase().contains(&query_lower) ||
-                t.metadata.tags.iter().any(|tag| tag.to_lowercase().contains(&query_lower)) ||
-                t.metadata.genres.iter().any(|genre| genre.to_lowercase().contains(&query_lower))
+                t.name.to_lowercase().contains(&query_lower)
+                    || t.description.to_lowercase().contains(&query_lower)
+                    || t.metadata
+                        .tags
+                        .iter()
+                        .any(|tag| tag.to_lowercase().contains(&query_lower))
+                    || t.metadata
+                        .genres
+                        .iter()
+                        .any(|genre| genre.to_lowercase().contains(&query_lower))
             })
             .collect()
     }

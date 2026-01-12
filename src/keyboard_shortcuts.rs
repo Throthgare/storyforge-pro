@@ -58,7 +58,7 @@ pub enum ShortcutAction {
     SaveProjectAs,
     ExportProject,
     CloseProject,
-    
+
     // Edit operations
     Undo,
     Redo,
@@ -70,7 +70,7 @@ pub enum ShortcutAction {
     FindNext,
     FindPrevious,
     Replace,
-    
+
     // View operations
     ToggleSidebar,
     ToggleToolbar,
@@ -79,7 +79,7 @@ pub enum ShortcutAction {
     ZoomIn,
     ZoomOut,
     ZoomReset,
-    
+
     // Writing operations
     NewChapter,
     DeleteChapter,
@@ -88,7 +88,7 @@ pub enum ShortcutAction {
     ToggleTypewriterMode,
     ToggleDistractionFreeMode,
     ToggleHemingwayMode,
-    
+
     // Text formatting
     Bold,
     Italic,
@@ -96,22 +96,22 @@ pub enum ShortcutAction {
     Strikethrough,
     InsertLink,
     InsertImage,
-    
+
     // Navigation
     GoToChapter,
     GoToLine,
     GoToWord,
-    
+
     // Research
     AddCharacter,
     AddLocation,
     AddNote,
-    
+
     // Tools
     SpellCheck,
     WordCount,
     Thesaurus,
-    
+
     // Help
     About,
     Help,
@@ -127,7 +127,7 @@ impl Modifiers {
             cmd: false,
         }
     }
-    
+
     pub fn ctrl() -> Self {
         Self {
             ctrl: true,
@@ -136,7 +136,7 @@ impl Modifiers {
             cmd: false,
         }
     }
-    
+
     pub fn alt() -> Self {
         Self {
             ctrl: false,
@@ -145,7 +145,7 @@ impl Modifiers {
             cmd: false,
         }
     }
-    
+
     pub fn shift() -> Self {
         Self {
             ctrl: false,
@@ -154,7 +154,7 @@ impl Modifiers {
             cmd: false,
         }
     }
-    
+
     pub fn ctrl_shift() -> Self {
         Self {
             ctrl: true,
@@ -163,7 +163,7 @@ impl Modifiers {
             cmd: false,
         }
     }
-    
+
     pub fn ctrl_alt() -> Self {
         Self {
             ctrl: true,
@@ -182,13 +182,13 @@ impl Shortcut {
             action,
         }
     }
-    
+
     pub fn from_string(shortcut_str: &str, action: ShortcutAction) -> Result<Self, String> {
         let parts: Vec<&str> = shortcut_str.split('+').map(|s| s.trim()).collect();
-        
+
         let mut modifiers = Modifiers::none();
         let mut key_char = None;
-        
+
         for part in parts {
             match part.to_uppercase().as_str() {
                 "CTRL" | "CONTROL" => modifiers.ctrl = true,
@@ -203,23 +203,23 @@ impl Shortcut {
                 }
             }
         }
-        
+
         let key = match key_char {
             Some("TAB") => Key::Tab,
-            Some("ENTER") | "RETURN" => Key::Enter,
+            Some("ENTER") | Some("RETURN") => Key::Enter,
             Some("SPACE") => Key::Space,
             Some("BACKSPACE") => Key::Backspace,
-            Some("DELETE") | "DEL" => Key::Delete,
+            Some("DELETE") | Some("DEL") => Key::Delete,
             Some("INSERT") => Key::Insert,
             Some("HOME") => Key::Home,
             Some("END") => Key::End,
             Some("PAGEUP") => Key::PageUp,
             Some("PAGEDOWN") => Key::PageDown,
-            Some("ESCAPE") | "ESC" => Key::Escape,
-            Some("UP") | "ARROWUP" => Key::ArrowUp,
-            Some("DOWN") | "ARROWDOWN" => Key::ArrowDown,
-            Some("LEFT") | "ARROWLEFT" => Key::ArrowLeft,
-            Some("RIGHT") | "ARROWRIGHT" => Key::ArrowRight,
+            Some("ESCAPE") | Some("ESC") => Key::Escape,
+            Some("UP") | Some("ARROWUP") => Key::ArrowUp,
+            Some("DOWN") | Some("ARROWDOWN") => Key::ArrowDown,
+            Some("LEFT") | Some("ARROWLEFT") => Key::ArrowLeft,
+            Some("RIGHT") | Some("ARROWRIGHT") => Key::ArrowRight,
             Some("F1") => Key::F1,
             Some("F2") => Key::F2,
             Some("F3") => Key::F3,
@@ -237,13 +237,13 @@ impl Shortcut {
             }
             _ => return Err(format!("Invalid key: {:?}", key_char)),
         };
-        
+
         Ok(Self::new(key, modifiers, action))
     }
-    
+
     pub fn to_string(&self) -> String {
         let mut parts = Vec::new();
-        
+
         if self.modifiers.ctrl {
             parts.push("Ctrl".to_string());
         }
@@ -256,7 +256,7 @@ impl Shortcut {
         if self.modifiers.cmd {
             parts.push("Cmd".to_string());
         }
-        
+
         let key_str = match &self.key {
             Key::Character(c) => c.to_string(),
             Key::Tab => "Tab".to_string(),
@@ -287,54 +287,52 @@ impl Shortcut {
             Key::F11 => "F11".to_string(),
             Key::F12 => "F12".to_string(),
         };
-        
+
         parts.push(key_str);
         parts.join(" + ")
     }
-    
+
     pub fn matches(&self, key: &egui::Key, modifiers: &egui::Modifiers) -> bool {
         let key_matches = match &self.key {
-            Key::Character(c) => {
-                match key {
-                    egui::Key::A => *c == 'A',
-                    egui::Key::B => *c == 'B',
-                    egui::Key::C => *c == 'C',
-                    egui::Key::D => *c == 'D',
-                    egui::Key::E => *c == 'E',
-                    egui::Key::F => *c == 'F',
-                    egui::Key::G => *c == 'G',
-                    egui::Key::H => *c == 'H',
-                    egui::Key::I => *c == 'I',
-                    egui::Key::J => *c == 'J',
-                    egui::Key::K => *c == 'K',
-                    egui::Key::L => *c == 'L',
-                    egui::Key::M => *c == 'M',
-                    egui::Key::N => *c == 'N',
-                    egui::Key::O => *c == 'O',
-                    egui::Key::P => *c == 'P',
-                    egui::Key::Q => *c == 'Q',
-                    egui::Key::R => *c == 'R',
-                    egui::Key::S => *c == 'S',
-                    egui::Key::T => *c == 'T',
-                    egui::Key::U => *c == 'U',
-                    egui::Key::V => *c == 'V',
-                    egui::Key::W => *c == 'W',
-                    egui::Key::X => *c == 'X',
-                    egui::Key::Y => *c == 'Y',
-                    egui::Key::Z => *c == 'Z',
-                    egui::Key::Num0 => *c == '0',
-                    egui::Key::Num1 => *c == '1',
-                    egui::Key::Num2 => *c == '2',
-                    egui::Key::Num3 => *c == '3',
-                    egui::Key::Num4 => *c == '4',
-                    egui::Key::Num5 => *c == '5',
-                    egui::Key::Num6 => *c == '6',
-                    egui::Key::Num7 => *c == '7',
-                    egui::Key::Num8 => *c == '8',
-                    egui::Key::Num9 => *c == '9',
-                    _ => false,
-                }
-            }
+            Key::Character(c) => match key {
+                egui::Key::A => *c == 'A',
+                egui::Key::B => *c == 'B',
+                egui::Key::C => *c == 'C',
+                egui::Key::D => *c == 'D',
+                egui::Key::E => *c == 'E',
+                egui::Key::F => *c == 'F',
+                egui::Key::G => *c == 'G',
+                egui::Key::H => *c == 'H',
+                egui::Key::I => *c == 'I',
+                egui::Key::J => *c == 'J',
+                egui::Key::K => *c == 'K',
+                egui::Key::L => *c == 'L',
+                egui::Key::M => *c == 'M',
+                egui::Key::N => *c == 'N',
+                egui::Key::O => *c == 'O',
+                egui::Key::P => *c == 'P',
+                egui::Key::Q => *c == 'Q',
+                egui::Key::R => *c == 'R',
+                egui::Key::S => *c == 'S',
+                egui::Key::T => *c == 'T',
+                egui::Key::U => *c == 'U',
+                egui::Key::V => *c == 'V',
+                egui::Key::W => *c == 'W',
+                egui::Key::X => *c == 'X',
+                egui::Key::Y => *c == 'Y',
+                egui::Key::Z => *c == 'Z',
+                egui::Key::Num0 => *c == '0',
+                egui::Key::Num1 => *c == '1',
+                egui::Key::Num2 => *c == '2',
+                egui::Key::Num3 => *c == '3',
+                egui::Key::Num4 => *c == '4',
+                egui::Key::Num5 => *c == '5',
+                egui::Key::Num6 => *c == '6',
+                egui::Key::Num7 => *c == '7',
+                egui::Key::Num8 => *c == '8',
+                egui::Key::Num9 => *c == '9',
+                _ => false,
+            },
             Key::Tab => matches!(key, egui::Key::Tab),
             Key::Enter => matches!(key, egui::Key::Enter),
             Key::Space => matches!(key, egui::Key::Space),
@@ -363,12 +361,12 @@ impl Shortcut {
             Key::F11 => matches!(key, egui::Key::F11),
             Key::F12 => matches!(key, egui::Key::F12),
         };
-        
+
         let modifiers_match = self.modifiers.ctrl == modifiers.ctrl
             && self.modifiers.alt == modifiers.alt
             && self.modifiers.shift == modifiers.shift
             && (self.modifiers.cmd == modifiers.command || self.modifiers.cmd == modifiers.ctrl);
-        
+
         key_matches && modifiers_match
     }
 }
@@ -393,16 +391,28 @@ impl ShortcutManager {
             action_by_key: HashMap::new(),
         }
     }
-    
+
     pub fn load_defaults(&mut self) {
         // File operations
-        self.register_shortcut(Shortcut::from_string("Ctrl+N", ShortcutAction::NewProject).unwrap());
-        self.register_shortcut(Shortcut::from_string("Ctrl+O", ShortcutAction::OpenProject).unwrap());
-        self.register_shortcut(Shortcut::from_string("Ctrl+S", ShortcutAction::SaveProject).unwrap());
-        self.register_shortcut(Shortcut::from_string("Ctrl+Shift+S", ShortcutAction::SaveProjectAs).unwrap());
-        self.register_shortcut(Shortcut::from_string("Ctrl+E", ShortcutAction::ExportProject).unwrap());
-        self.register_shortcut(Shortcut::from_string("Ctrl+W", ShortcutAction::CloseProject).unwrap());
-        
+        self.register_shortcut(
+            Shortcut::from_string("Ctrl+N", ShortcutAction::NewProject).unwrap(),
+        );
+        self.register_shortcut(
+            Shortcut::from_string("Ctrl+O", ShortcutAction::OpenProject).unwrap(),
+        );
+        self.register_shortcut(
+            Shortcut::from_string("Ctrl+S", ShortcutAction::SaveProject).unwrap(),
+        );
+        self.register_shortcut(
+            Shortcut::from_string("Ctrl+Shift+S", ShortcutAction::SaveProjectAs).unwrap(),
+        );
+        self.register_shortcut(
+            Shortcut::from_string("Ctrl+E", ShortcutAction::ExportProject).unwrap(),
+        );
+        self.register_shortcut(
+            Shortcut::from_string("Ctrl+W", ShortcutAction::CloseProject).unwrap(),
+        );
+
         // Edit operations
         self.register_shortcut(Shortcut::from_string("Ctrl+Z", ShortcutAction::Undo).unwrap());
         self.register_shortcut(Shortcut::from_string("Ctrl+Y", ShortcutAction::Redo).unwrap());
@@ -412,65 +422,107 @@ impl ShortcutManager {
         self.register_shortcut(Shortcut::from_string("Ctrl+A", ShortcutAction::SelectAll).unwrap());
         self.register_shortcut(Shortcut::from_string("Ctrl+F", ShortcutAction::Find).unwrap());
         self.register_shortcut(Shortcut::from_string("F3", ShortcutAction::FindNext).unwrap());
-        self.register_shortcut(Shortcut::from_string("Shift+F3", ShortcutAction::FindPrevious).unwrap());
+        self.register_shortcut(
+            Shortcut::from_string("Shift+F3", ShortcutAction::FindPrevious).unwrap(),
+        );
         self.register_shortcut(Shortcut::from_string("Ctrl+H", ShortcutAction::Replace).unwrap());
-        
+
         // View operations
-        self.register_shortcut(Shortcut::from_string("Ctrl+B", ShortcutAction::ToggleSidebar).unwrap());
-        self.register_shortcut(Shortcut::from_string("Ctrl+T", ShortcutAction::ToggleToolbar).unwrap());
-        self.register_shortcut(Shortcut::from_string("F11", ShortcutAction::ToggleFullscreen).unwrap());
+        self.register_shortcut(
+            Shortcut::from_string("Ctrl+B", ShortcutAction::ToggleSidebar).unwrap(),
+        );
+        self.register_shortcut(
+            Shortcut::from_string("Ctrl+T", ShortcutAction::ToggleToolbar).unwrap(),
+        );
+        self.register_shortcut(
+            Shortcut::from_string("F11", ShortcutAction::ToggleFullscreen).unwrap(),
+        );
         self.register_shortcut(Shortcut::from_string("Ctrl+Plus", ShortcutAction::ZoomIn).unwrap());
-        self.register_shortcut(Shortcut::from_string("Ctrl+Minus", ShortcutAction::ZoomOut).unwrap());
+        self.register_shortcut(
+            Shortcut::from_string("Ctrl+Minus", ShortcutAction::ZoomOut).unwrap(),
+        );
         self.register_shortcut(Shortcut::from_string("Ctrl+0", ShortcutAction::ZoomReset).unwrap());
-        
+
         // Writing operations
-        self.register_shortcut(Shortcut::from_string("Ctrl+N", ShortcutAction::NewChapter).unwrap());
-        self.register_shortcut(Shortcut::from_string("Ctrl+D", ShortcutAction::DeleteChapter).unwrap());
-        self.register_shortcut(Shortcut::from_string("Ctrl+PageDown", ShortcutAction::NextChapter).unwrap());
-        self.register_shortcut(Shortcut::from_string("Ctrl+PageUp", ShortcutAction::PreviousChapter).unwrap());
-        self.register_shortcut(Shortcut::from_string("F8", ShortcutAction::ToggleTypewriterMode).unwrap());
-        self.register_shortcut(Shortcut::from_string("F9", ShortcutAction::ToggleDistractionFreeMode).unwrap());
-        self.register_shortcut(Shortcut::from_string("F10", ShortcutAction::ToggleHemingwayMode).unwrap());
-        
+        self.register_shortcut(
+            Shortcut::from_string("Ctrl+N", ShortcutAction::NewChapter).unwrap(),
+        );
+        self.register_shortcut(
+            Shortcut::from_string("Ctrl+D", ShortcutAction::DeleteChapter).unwrap(),
+        );
+        self.register_shortcut(
+            Shortcut::from_string("Ctrl+PageDown", ShortcutAction::NextChapter).unwrap(),
+        );
+        self.register_shortcut(
+            Shortcut::from_string("Ctrl+PageUp", ShortcutAction::PreviousChapter).unwrap(),
+        );
+        self.register_shortcut(
+            Shortcut::from_string("F8", ShortcutAction::ToggleTypewriterMode).unwrap(),
+        );
+        self.register_shortcut(
+            Shortcut::from_string("F9", ShortcutAction::ToggleDistractionFreeMode).unwrap(),
+        );
+        self.register_shortcut(
+            Shortcut::from_string("F10", ShortcutAction::ToggleHemingwayMode).unwrap(),
+        );
+
         // Text formatting
         self.register_shortcut(Shortcut::from_string("Ctrl+B", ShortcutAction::Bold).unwrap());
         self.register_shortcut(Shortcut::from_string("Ctrl+I", ShortcutAction::Italic).unwrap());
         self.register_shortcut(Shortcut::from_string("Ctrl+U", ShortcutAction::Underline).unwrap());
-        
+
         // Navigation
-        self.register_shortcut(Shortcut::from_string("Ctrl+G", ShortcutAction::GoToChapter).unwrap());
+        self.register_shortcut(
+            Shortcut::from_string("Ctrl+G", ShortcutAction::GoToChapter).unwrap(),
+        );
         self.register_shortcut(Shortcut::from_string("Ctrl+L", ShortcutAction::GoToLine).unwrap());
-        
+
         // Tools
         self.register_shortcut(Shortcut::from_string("F7", ShortcutAction::SpellCheck).unwrap());
-        self.register_shortcut(Shortcut::from_string("Ctrl+Shift+C", ShortcutAction::WordCount).unwrap());
-        
+        self.register_shortcut(
+            Shortcut::from_string("Ctrl+Shift+C", ShortcutAction::WordCount).unwrap(),
+        );
+
         // Help
         self.register_shortcut(Shortcut::from_string("F1", ShortcutAction::Help).unwrap());
-        self.register_shortcut(Shortcut::from_string("Ctrl+F1", ShortcutAction::KeyboardShortcuts).unwrap());
+        self.register_shortcut(
+            Shortcut::from_string("Ctrl+F1", ShortcutAction::KeyboardShortcuts).unwrap(),
+        );
     }
-    
+
     pub fn register_shortcut(&mut self, shortcut: Shortcut) {
         // Remove any existing shortcut for this action
         if let Some(old_shortcut) = self.shortcuts.remove(&shortcut.action) {
-            self.action_by_key.remove(&(old_shortcut.key, old_shortcut.modifiers));
+            self.action_by_key
+                .remove(&(old_shortcut.key, old_shortcut.modifiers));
         }
-        
+
         // Remove any existing action for this key combination
-        if let Some(old_action) = self.action_by_key.remove(&(shortcut.key.clone(), shortcut.modifiers.clone())) {
+        if let Some(old_action) = self
+            .action_by_key
+            .remove(&(shortcut.key.clone(), shortcut.modifiers.clone()))
+        {
             self.shortcuts.remove(&old_action);
         }
-        
+
         // Add the new shortcut
-        self.action_by_key.insert((shortcut.key.clone(), shortcut.modifiers.clone()), shortcut.action.clone());
-        self.shortcuts.insert(shortcut.action, shortcut);
+        let action = shortcut.action.clone();
+        self.action_by_key.insert(
+            (shortcut.key.clone(), shortcut.modifiers.clone()),
+            action.clone(),
+        );
+        self.shortcuts.insert(action, shortcut.clone());
     }
-    
+
     pub fn get_shortcut(&self, action: &ShortcutAction) -> Option<&Shortcut> {
         self.shortcuts.get(action)
     }
-    
-    pub fn get_action(&self, key: &egui::Key, modifiers: &egui::Modifiers) -> Option<&ShortcutAction> {
+
+    pub fn get_action(
+        &self,
+        key: &egui::Key,
+        modifiers: &egui::Modifiers,
+    ) -> Option<&ShortcutAction> {
         // Convert egui::Key to our Key type
         let our_key = match key {
             egui::Key::A => Key::Character('A'),
@@ -538,27 +590,28 @@ impl ShortcutManager {
             egui::Key::F12 => Key::F12,
             _ => return None,
         };
-        
+
         let our_modifiers = Modifiers {
             ctrl: modifiers.ctrl,
             alt: modifiers.alt,
             shift: modifiers.shift,
             cmd: modifiers.command,
         };
-        
+
         self.action_by_key.get(&(our_key, our_modifiers))
     }
-    
+
     pub fn get_all_shortcuts(&self) -> Vec<&Shortcut> {
         self.shortcuts.values().collect()
     }
-    
+
     pub fn remove_shortcut(&mut self, action: &ShortcutAction) {
         if let Some(shortcut) = self.shortcuts.remove(action) {
-            self.action_by_key.remove(&(shortcut.key, shortcut.modifiers));
+            self.action_by_key
+                .remove(&(shortcut.key, shortcut.modifiers));
         }
     }
-    
+
     pub fn clear_all(&mut self) {
         self.shortcuts.clear();
         self.action_by_key.clear();
@@ -593,17 +646,19 @@ impl KeyboardShortcutDialog {
         dialog.manager.load_defaults();
         dialog
     }
-    
+
     pub fn show(&mut self, ctx: &egui::Context) -> bool {
-        let mut manager_changed = false;
-        
         if !self.visible {
-            return manager_changed;
+            return false;
         }
-        
-        let mut open = self.visible;
+
+        let mut manager_changed = false;
+        let mut open = true;
+        let mut local_selected_action = self.selected_action.clone();
+        let mut local_editing_shortcut = self.editing_shortcut;
+        let mut local_conflict_message = self.conflict_message.clone();
+
         egui::Window::new("Keyboard Shortcuts")
-            .open(&mut open)
             .default_width(700.0)
             .default_height(500.0)
             .resizable(true)
@@ -611,61 +666,70 @@ impl KeyboardShortcutDialog {
                 ui.horizontal(|ui| {
                     ui.heading("Keyboard Shortcuts");
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.add(egui::Button::new("Reset to Defaults").small()).clicked() {
+                        if ui
+                            .add(egui::Button::new("Reset to Defaults").small())
+                            .clicked()
+                        {
                             self.manager.clear_all();
                             self.manager.load_defaults();
                             manager_changed = true;
                         }
                     });
                 });
-                
+
                 ui.separator();
-                
+
                 // Shortcuts table
                 egui::ScrollArea::vertical().show(ui, |ui| {
-                    self.show_shortcuts_table(ui);
+                    self.show_shortcuts_table(
+                        ui,
+                        &mut local_selected_action,
+                        &mut local_editing_shortcut,
+                        &mut local_conflict_message,
+                    );
                 });
-                
+
                 ui.separator();
-                
+
                 // Edit section
-                if let Some(action) = &self.selected_action {
+                if local_selected_action.is_some() {
+                    let action = local_selected_action.as_ref().unwrap().clone();
                     ui.group(|ui| {
                         ui.heading(format!("Editing: {:?}", action));
-                        
-                        if let Some(shortcut) = self.manager.get_shortcut(action) {
+
+                        if let Some(shortcut) = self.manager.get_shortcut(&action) {
                             ui.label(format!("Current: {}", shortcut.to_string()));
                         }
-                        
-                        if self.editing_shortcut {
+
+                        if local_editing_shortcut {
                             ui.label("Press new shortcut combination...");
-                            
+
                             // This would need to be handled in the main event loop
                             if ui.button("Cancel").clicked() {
-                                self.editing_shortcut = false;
+                                local_editing_shortcut = false;
                                 self.temp_shortcut = None;
-                                self.conflict_message = None;
+                                local_conflict_message = None;
                             }
                         } else {
                             if ui.button("Change Shortcut").clicked() {
-                                self.editing_shortcut = true;
+                                local_editing_shortcut = true;
                             }
-                            
+
                             if ui.button("Remove").clicked() {
-                                self.manager.remove_shortcut(action);
+                                self.manager.remove_shortcut(&action);
                                 manager_changed = true;
-                                self.selected_action = None;
+                                local_selected_action = None;
                             }
                         }
-                        
-                        if let Some(message) = &self.conflict_message {
+
+                        if let Some(message) = &local_conflict_message {
                             ui.label(egui::RichText::new(message).color(egui::Color32::RED));
                         }
                     });
                 }
-                
+
                 ui.separator();
-                
+
                 // Buttons
                 ui.horizontal(|ui| {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -675,119 +739,136 @@ impl KeyboardShortcutDialog {
                     });
                 });
             });
-        
+
         self.visible = open;
+        self.selected_action = local_selected_action;
+        self.editing_shortcut = local_editing_shortcut;
+        self.conflict_message = local_conflict_message;
         manager_changed
     }
-    
-    fn show_shortcuts_table(&mut self, ui: &mut egui::Ui) {
+
+    fn show_shortcuts_table(
+        &mut self,
+        ui: &mut egui::Ui,
+        selected_action: &mut Option<ShortcutAction>,
+        editing_shortcut: &mut bool,
+        conflict_message: &mut Option<String>,
+    ) {
         use std::collections::BTreeMap;
-        
+
         // Group actions by category
         let mut categories: BTreeMap<&str, Vec<&ShortcutAction>> = BTreeMap::new();
-        
+
         for action in self.shortcuts().keys() {
             let category = match action {
-                ShortcutAction::NewProject |
-                ShortcutAction::OpenProject |
-                ShortcutAction::SaveProject |
-                ShortcutAction::SaveProjectAs |
-                ShortcutAction::ExportProject |
-                ShortcutAction::CloseProject => "File",
-                
-                ShortcutAction::Undo |
-                ShortcutAction::Redo |
-                ShortcutAction::Cut |
-                ShortcutAction::Copy |
-                ShortcutAction::Paste |
-                ShortcutAction::SelectAll |
-                ShortcutAction::Find |
-                ShortcutAction::FindNext |
-                ShortcutAction::FindPrevious |
-                ShortcutAction::Replace => "Edit",
-                
-                ShortcutAction::ToggleSidebar |
-                ShortcutAction::ToggleToolbar |
-                ShortcutAction::ToggleStatusBar |
-                ShortcutAction::ToggleFullscreen |
-                ShortcutAction::ZoomIn |
-                ShortcutAction::ZoomOut |
-                ShortcutAction::ZoomReset => "View",
-                
-                ShortcutAction::NewChapter |
-                ShortcutAction::DeleteChapter |
-                ShortcutAction::NextChapter |
-                ShortcutAction::PreviousChapter |
-                ShortcutAction::ToggleTypewriterMode |
-                ShortcutAction::ToggleDistractionFreeMode |
-                ShortcutAction::ToggleHemingwayMode => "Writing",
-                
-                ShortcutAction::Bold |
-                ShortcutAction::Italic |
-                ShortcutAction::Underline |
-                ShortcutAction::Strikethrough |
-                ShortcutAction::InsertLink |
-                ShortcutAction::InsertImage => "Format",
-                
-                ShortcutAction::GoToChapter |
-                ShortcutAction::GoToLine |
-                ShortcutAction::GoToWord => "Navigation",
-                
-                ShortcutAction::AddCharacter |
-                ShortcutAction::AddLocation |
-                ShortcutAction::AddNote => "Research",
-                
-                ShortcutAction::SpellCheck |
-                ShortcutAction::WordCount |
-                ShortcutAction::Thesaurus => "Tools",
-                
-                ShortcutAction::About |
-                ShortcutAction::Help |
-                ShortcutAction::KeyboardShortcuts => "Help",
+                ShortcutAction::NewProject
+                | ShortcutAction::OpenProject
+                | ShortcutAction::SaveProject
+                | ShortcutAction::SaveProjectAs
+                | ShortcutAction::ExportProject
+                | ShortcutAction::CloseProject => "File",
+
+                ShortcutAction::Undo
+                | ShortcutAction::Redo
+                | ShortcutAction::Cut
+                | ShortcutAction::Copy
+                | ShortcutAction::Paste
+                | ShortcutAction::SelectAll
+                | ShortcutAction::Find
+                | ShortcutAction::FindNext
+                | ShortcutAction::FindPrevious
+                | ShortcutAction::Replace => "Edit",
+
+                ShortcutAction::ToggleSidebar
+                | ShortcutAction::ToggleToolbar
+                | ShortcutAction::ToggleStatusBar
+                | ShortcutAction::ToggleFullscreen
+                | ShortcutAction::ZoomIn
+                | ShortcutAction::ZoomOut
+                | ShortcutAction::ZoomReset => "View",
+
+                ShortcutAction::NewChapter
+                | ShortcutAction::DeleteChapter
+                | ShortcutAction::NextChapter
+                | ShortcutAction::PreviousChapter
+                | ShortcutAction::ToggleTypewriterMode
+                | ShortcutAction::ToggleDistractionFreeMode
+                | ShortcutAction::ToggleHemingwayMode => "Writing",
+
+                ShortcutAction::Bold
+                | ShortcutAction::Italic
+                | ShortcutAction::Underline
+                | ShortcutAction::Strikethrough
+                | ShortcutAction::InsertLink
+                | ShortcutAction::InsertImage => "Format",
+
+                ShortcutAction::GoToChapter
+                | ShortcutAction::GoToLine
+                | ShortcutAction::GoToWord => "Navigation",
+
+                ShortcutAction::AddCharacter
+                | ShortcutAction::AddLocation
+                | ShortcutAction::AddNote => "Research",
+
+                ShortcutAction::SpellCheck
+                | ShortcutAction::WordCount
+                | ShortcutAction::Thesaurus => "Tools",
+
+                ShortcutAction::About
+                | ShortcutAction::Help
+                | ShortcutAction::KeyboardShortcuts => "Help",
             };
-            
-            categories.entry(category).or_insert_with(Vec::new).push(action);
+
+            categories
+                .entry(category)
+                .or_insert_with(Vec::new)
+                .push(action);
         }
-        
+
         for (category, actions) in categories {
             ui.collapsing(category, |ui| {
-                egui::Grid::new(format!("shortcuts_{}", category)).num_columns(2).show(ui, |ui| {
-                    ui.heading("Action");
-                    ui.heading("Shortcut");
-                    ui.end_row();
-                    
-                    for action in actions {
-                        let is_selected = self.selected_action.as_ref() == Some(action);
-                        
-                        if ui.selectable_label(is_selected, format!("{:?}", action)).clicked() {
-                            self.selected_action = Some(action.clone());
-                            self.editing_shortcut = false;
-                            self.conflict_message = None;
-                        }
-                        
-                        if let Some(shortcut) = self.manager.get_shortcut(action) {
-                            ui.label(shortcut.to_string());
-                        } else {
-                            ui.label("None");
-                        }
+                egui::Grid::new(format!("shortcuts_{}", category))
+                    .num_columns(2)
+                    .show(ui, |ui| {
+                        ui.heading("Action");
+                        ui.heading("Shortcut");
                         ui.end_row();
-                    }
-                });
+
+                        for action in actions {
+                            let is_selected = *selected_action == Some(action.clone());
+
+                            if ui
+                                .selectable_label(is_selected, format!("{:?}", action))
+                                .clicked()
+                            {
+                                *selected_action = Some(action.clone());
+                                *editing_shortcut = false;
+                                *conflict_message = None;
+                            }
+
+                            if let Some(shortcut) = self.manager.get_shortcut(action) {
+                                ui.label(shortcut.to_string());
+                            } else {
+                                ui.label("None");
+                            }
+                            ui.end_row();
+                        }
+                    });
             });
         }
     }
-    
+
     pub fn handle_key_input(&mut self, key: &egui::Key, modifiers: &egui::Modifiers) {
         if !self.editing_shortcut || self.selected_action.is_none() {
             return;
         }
-        
+
         // Convert to our shortcut format
         if let Some(action) = self.manager.get_action(key, modifiers) {
             self.conflict_message = Some(format!("This shortcut is already used by: {:?}", action));
             return;
         }
-        
+
         // Create new shortcut
         if let Some(selected_action) = &self.selected_action {
             let shortcut = match self.egui_to_shortcut(key, modifiers, selected_action.clone()) {
@@ -797,14 +878,19 @@ impl KeyboardShortcutDialog {
                     return;
                 }
             };
-            
+
             self.manager.register_shortcut(shortcut);
             self.editing_shortcut = false;
             self.conflict_message = None;
         }
     }
-    
-    fn egui_to_shortcut(&self, key: &egui::Key, modifiers: &egui::Modifiers, action: ShortcutAction) -> Result<Shortcut, String> {
+
+    fn egui_to_shortcut(
+        &self,
+        key: &egui::Key,
+        modifiers: &egui::Modifiers,
+        action: ShortcutAction,
+    ) -> Result<Shortcut, String> {
         let key_str = match key {
             egui::Key::A => "A",
             egui::Key::B => "B",
@@ -871,17 +957,25 @@ impl KeyboardShortcutDialog {
             egui::Key::F12 => "F12",
             _ => return Err("Unsupported key".to_string()),
         };
-        
+
         let mut parts = Vec::new();
-        if modifiers.ctrl { parts.push("Ctrl"); }
-        if modifiers.alt { parts.push("Alt"); }
-        if modifiers.shift { parts.push("Shift"); }
-        if modifiers.command { parts.push("Cmd"); }
+        if modifiers.ctrl {
+            parts.push("Ctrl");
+        }
+        if modifiers.alt {
+            parts.push("Alt");
+        }
+        if modifiers.shift {
+            parts.push("Shift");
+        }
+        if modifiers.command {
+            parts.push("Cmd");
+        }
         parts.push(key_str);
-        
+
         Shortcut::from_string(&parts.join(" + "), action)
     }
-    
+
     fn shortcuts(&self) -> &HashMap<ShortcutAction, Shortcut> {
         &self.manager.shortcuts
     }

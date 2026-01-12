@@ -1,10 +1,11 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use uuid::Uuid;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Comment {
     pub id: String,
-    pub chapter_id: u32,
+    pub chapter_id: Uuid,
     pub author: String,
     pub text: String,
     pub created_at: String,
@@ -35,7 +36,7 @@ pub struct CommentReply {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CommentBox {
     pub id: String,
-    pub chapter_id: Option<u32>,
+    pub chapter_id: Option<Uuid>,
     pub position: (f32, f32),
     pub size: (f32, f32),
     pub title: String,
@@ -51,7 +52,7 @@ pub struct CommentBox {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Annotation {
     pub id: String,
-    pub chapter_id: u32,
+    pub chapter_id: Uuid,
     pub text_range: (usize, usize),
     pub text: String,
     pub author: String,
@@ -60,10 +61,13 @@ pub struct Annotation {
 }
 
 impl Comment {
-    pub fn new(chapter_id: u32, author: String, text: String) -> Self {
-        let id = format!("comment_{}", uuid::Uuid::new_v4().to_string().replace("-", ""));
+    pub fn new(chapter_id: Uuid, author: String, text: String) -> Self {
+        let id = format!(
+            "comment_{}",
+            uuid::Uuid::new_v4().to_string().replace("-", "")
+        );
         let now = chrono::Utc::now().to_rfc3339();
-        
+
         Self {
             id,
             chapter_id,
@@ -80,16 +84,19 @@ impl Comment {
     }
 
     pub fn add_reply(&mut self, author: String, text: String) -> String {
-        let id = format!("reply_{}", uuid::Uuid::new_v4().to_string().replace("-", ""));
+        let id = format!(
+            "reply_{}",
+            uuid::Uuid::new_v4().to_string().replace("-", "")
+        );
         let now = chrono::Utc::now().to_rfc3339();
-        
+
         self.replies.push(CommentReply {
             id: id.clone(),
             author,
             text,
             created_at: now,
         });
-        
+
         self.update_modified();
         id
     }
@@ -145,10 +152,13 @@ impl Comment {
 }
 
 impl CommentBox {
-    pub fn new(chapter_id: Option<u32>, title: String, content: String, author: String) -> Self {
-        let id = format!("commentbox_{}", uuid::Uuid::new_v4().to_string().replace("-", ""));
+    pub fn new(chapter_id: Option<Uuid>, title: String, content: String, author: String) -> Self {
+        let id = format!(
+            "commentbox_{}",
+            uuid::Uuid::new_v4().to_string().replace("-", "")
+        );
         let now = chrono::Utc::now().to_rfc3339();
-        
+
         Self {
             id,
             chapter_id,
@@ -193,9 +203,8 @@ impl CommentBox {
     pub fn contains_point(&self, x: f32, y: f32) -> bool {
         let (pos_x, pos_y) = self.position;
         let (width, height) = self.size;
-        
-        x >= pos_x && x <= pos_x + width &&
-        y >= pos_y && y <= pos_y + height
+
+        x >= pos_x && x <= pos_x + width && y >= pos_y && y <= pos_y + height
     }
 
     pub fn update_content(&mut self, content: String) {
@@ -214,10 +223,13 @@ impl CommentBox {
 }
 
 impl Annotation {
-    pub fn new(chapter_id: u32, text_range: (usize, usize), text: String, author: String) -> Self {
-        let id = format!("annotation_{}", uuid::Uuid::new_v4().to_string().replace("-", ""));
+    pub fn new(chapter_id: Uuid, text_range: (usize, usize), text: String, author: String) -> Self {
+        let id = format!(
+            "annotation_{}",
+            uuid::Uuid::new_v4().to_string().replace("-", "")
+        );
         let now = chrono::Utc::now().to_rfc3339();
-        
+
         Self {
             id,
             chapter_id,
@@ -274,37 +286,41 @@ impl CommentManager {
         self.comments.remove(id).is_some()
     }
 
-    pub fn get_comments_for_chapter(&self, chapter_id: u32) -> Vec<&Comment> {
-        self.comments.values()
+    pub fn get_comments_for_chapter(&self, chapter_id: Uuid) -> Vec<&Comment> {
+        self.comments
+            .values()
             .filter(|c| c.chapter_id == chapter_id)
             .collect()
     }
 
     pub fn get_unresolved_comments(&self) -> Vec<&Comment> {
-        self.comments.values()
-            .filter(|c| !c.resolved)
-            .collect()
+        self.comments.values().filter(|c| !c.resolved).collect()
     }
 
     pub fn get_comments_by_priority(&self, priority: CommentPriority) -> Vec<&Comment> {
-        self.comments.values()
+        self.comments
+            .values()
             .filter(|c| c.priority == priority)
             .collect()
     }
 
     pub fn get_comments_by_tag(&self, tag: &str) -> Vec<&Comment> {
-        self.comments.values()
+        self.comments
+            .values()
             .filter(|c| c.tags.contains(&tag.to_string()))
             .collect()
     }
 
     pub fn search_comments(&self, query: &str) -> Vec<&Comment> {
         let query_lower = query.to_lowercase();
-        self.comments.values()
+        self.comments
+            .values()
             .filter(|c| {
-                c.text.to_lowercase().contains(&query_lower) ||
-                c.author.to_lowercase().contains(&query_lower) ||
-                c.tags.iter().any(|t| t.to_lowercase().contains(&query_lower))
+                c.text.to_lowercase().contains(&query_lower)
+                    || c.author.to_lowercase().contains(&query_lower)
+                    || c.tags
+                        .iter()
+                        .any(|t| t.to_lowercase().contains(&query_lower))
             })
             .collect()
     }
@@ -328,20 +344,20 @@ impl CommentManager {
         self.comment_boxes.remove(id).is_some()
     }
 
-    pub fn get_comment_boxes_for_chapter(&self, chapter_id: u32) -> Vec<&CommentBox> {
-        self.comment_boxes.values()
+    pub fn get_comment_boxes_for_chapter(&self, chapter_id: Uuid) -> Vec<&CommentBox> {
+        self.comment_boxes
+            .values()
             .filter(|b| b.chapter_id == Some(chapter_id))
             .collect()
     }
 
     pub fn get_visible_comment_boxes(&self) -> Vec<&CommentBox> {
-        self.comment_boxes.values()
-            .filter(|b| b.visible)
-            .collect()
+        self.comment_boxes.values().filter(|b| b.visible).collect()
     }
 
     pub fn get_comment_box_at_position(&self, x: f32, y: f32) -> Option<&CommentBox> {
-        self.comment_boxes.values()
+        self.comment_boxes
+            .values()
             .find(|b| b.visible && b.contains_point(x, y))
     }
 
@@ -364,24 +380,31 @@ impl CommentManager {
         self.annotations.remove(id).is_some()
     }
 
-    pub fn get_annotations_for_chapter(&self, chapter_id: u32) -> Vec<&Annotation> {
-        self.annotations.values()
+    pub fn get_annotations_for_chapter(&self, chapter_id: Uuid) -> Vec<&Annotation> {
+        self.annotations
+            .values()
             .filter(|a| a.chapter_id == chapter_id)
             .collect()
     }
 
-    pub fn get_annotations_at_position(&self, chapter_id: u32, position: usize) -> Vec<&Annotation> {
-        self.annotations.values()
+    pub fn get_annotations_at_position(
+        &self,
+        chapter_id: Uuid,
+        position: usize,
+    ) -> Vec<&Annotation> {
+        self.annotations
+            .values()
             .filter(|a| a.chapter_id == chapter_id && a.overlaps_with(position, position))
             .collect()
     }
 
     pub fn search_annotations(&self, query: &str) -> Vec<&Annotation> {
         let query_lower = query.to_lowercase();
-        self.annotations.values()
+        self.annotations
+            .values()
             .filter(|a| {
-                a.text.to_lowercase().contains(&query_lower) ||
-                a.author.to_lowercase().contains(&query_lower)
+                a.text.to_lowercase().contains(&query_lower)
+                    || a.author.to_lowercase().contains(&query_lower)
             })
             .collect()
     }
@@ -404,11 +427,11 @@ impl CommentManager {
 
     pub fn import_from_json(&mut self, json: &str) -> Result<(), serde_json::Error> {
         let imported: CommentManager = serde_json::from_str(json)?;
-        
+
         self.comments.extend(imported.comments);
         self.comment_boxes.extend(imported.comment_boxes);
         self.annotations.extend(imported.annotations);
-        
+
         Ok(())
     }
 }
@@ -435,15 +458,18 @@ mod tests {
 
     #[test]
     fn test_comment_creation() {
-        let comment = Comment::new(1, "Author".to_string(), "Test comment".to_string());
-        assert_eq!(comment.chapter_id, 1);
+        let chapter_id = uuid::Uuid::new_v4();
+        let comment = Comment::new(chapter_id, "Author".to_string(), "Test comment".to_string());
+        assert_eq!(comment.chapter_id, chapter_id);
         assert_eq!(comment.author, "Author");
         assert!(!comment.resolved);
     }
 
     #[test]
     fn test_comment_replies() {
-        let mut comment = Comment::new(1, "Author".to_string(), "Test comment".to_string());
+        let chapter_id = uuid::Uuid::new_v4();
+        let mut comment =
+            Comment::new(chapter_id, "Author".to_string(), "Test comment".to_string());
         let reply_id = comment.add_reply("Replier".to_string(), "Reply text".to_string());
         assert_eq!(comment.get_reply_count(), 1);
         assert!(comment.remove_reply(&reply_id));
@@ -461,20 +487,30 @@ mod tests {
 
     #[test]
     fn test_comment_box_creation() {
-        let box = CommentBox::new(Some(1), "Title".to_string(), "Content".to_string(), "Author".to_string());
-        assert_eq!(box.chapter_id, Some(1));
-        assert_eq!(box.title, "Title");
-        assert!(box.visible);
+        let comment_box = CommentBox::new(
+            Some(1),
+            "Title".to_string(),
+            "Content".to_string(),
+            "Author".to_string(),
+        );
+        assert_eq!(comment_box.chapter_id, Some(1));
+        assert_eq!(comment_box.title, "Title");
+        assert!(comment_box.visible);
     }
 
     #[test]
     fn test_comment_box_contains_point() {
-        let mut box = CommentBox::new(Some(1), "Title".to_string(), "Content".to_string(), "Author".to_string());
-        box.set_position(100.0, 100.0);
-        box.set_size(200.0, 100.0);
-        
-        assert!(box.contains_point(150.0, 150.0));
-        assert!(!box.contains_point(50.0, 50.0));
+        let mut comment_box = CommentBox::new(
+            Some(1),
+            "Title".to_string(),
+            "Content".to_string(),
+            "Author".to_string(),
+        );
+        comment_box.set_position(100.0, 100.0);
+        comment_box.set_size(200.0, 100.0);
+
+        assert!(comment_box.contains_point(150.0, 150.0));
+        assert!(!comment_box.contains_point(50.0, 50.0));
     }
 
     #[test]
@@ -497,7 +533,7 @@ mod tests {
         let mut manager = CommentManager::new();
         let comment = Comment::new(1, "Author".to_string(), "Test".to_string());
         manager.add_comment(comment);
-        
+
         assert_eq!(manager.comments.len(), 1);
         assert_eq!(manager.get_comments_for_chapter(1).len(), 1);
     }
@@ -507,7 +543,7 @@ mod tests {
         let mut manager = CommentManager::new();
         let comment = Comment::new(1, "Author".to_string(), "Test".to_string());
         manager.add_comment(comment);
-        
+
         let stats = manager.get_statistics();
         assert_eq!(stats.total_comments, 1);
         assert_eq!(stats.unresolved_comments, 1);

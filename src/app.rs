@@ -14,15 +14,37 @@ use tracing::{info, warn, error};
 use crate::{
     chapter::{Chapter, ChapterNode},
     connection::Connection,
+    comments::CommentManager,
     research::ResearchItem,
     spellchecker::SpellChecker,
     snapshot::SnapshotManager,
     export::ExportManager,
-    theme::Theme,
+    layouts::{LayoutAlgorithm, TreeLayout, CircularLayout, GridLayout, SpiralLayout, ForceDirectedLayout},
+    undo_redo::UndoRedoManager,
     geometry::Vec2,
     utils::{load_project, save_project, get_word_count},
     VERSION,
 };
+
+// Helper function to parse hex colors
+fn parse_hex_color(hex: &str) -> Option<egui::Color32> {
+    let hex = hex.trim_start_matches('#');
+    match hex.len() {
+        6 => {
+            let r = u8::from_str_radix(&hex[0..2], 16).ok()?;
+            let g = u8::from_str_radix(&hex[2..4], 16).ok()?;
+            let b = u8::from_str_radix(&hex[4..6], 16).ok()?;
+            Some(egui::Color32::from_rgb(r, g, b))
+        }
+        3 => {
+            let r = u8::from_str_radix(&hex[0..1].repeat(2), 16).ok()?;
+            let g = u8::from_str_radix(&hex[1..2].repeat(2), 16).ok()?;
+            let b = u8::from_str_radix(&hex[2..3].repeat(2), 16).ok()?;
+            Some(egui::Color32::from_rgb(r, g, b))
+        }
+        _ => None,
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Project {
@@ -35,6 +57,7 @@ pub struct Project {
     pub chapters: HashMap<String, Chapter>,
     pub connections: HashMap<String, Connection>,
     pub research_items: HashMap<String, ResearchItem>,
+    pub comments: CommentManager,
     pub settings: ProjectSettings,
 }
 
@@ -68,6 +91,14 @@ impl Default for ProjectSettings {
 }
 
 #[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ViewState {
+    Plot,
+    Writing,
+    Research,
+    Settings,
+}
+
 pub enum AppState {
     Welcome,
     Editing,
@@ -82,6 +113,7 @@ pub struct StoryForgeApp {
     
     // UI state
     state: AppState,
+    current_view: ViewState,
     selected_chapter_id: Option<String>,
     zoom: f32,
     pan_offset: Vec2,
@@ -91,6 +123,8 @@ pub struct StoryForgeApp {
     snapshot_manager: SnapshotManager,
     export_manager: ExportManager,
     theme: Theme,
+    undo_redo_manager: UndoRedoManager,
+    template_manager: TemplateManager,
     
     // UI panels state
     show_chapters_panel: bool,
@@ -145,11 +179,13 @@ impl StoryForgeApp {
                 chapters: HashMap::new(),
                 connections: HashMap::new(),
                 research_items: HashMap::new(),
+                comments: CommentManager::new(),
                 settings: ProjectSettings::default(),
             },
             current_file: None,
             is_dirty: false,
             state: AppState::Welcome,
+            current_view: ViewState::Plot,
             selected_chapter_id: None,
             zoom: 1.0,
             pan_offset: Vec2::new(0.0, 0.0),
@@ -159,6 +195,8 @@ impl StoryForgeApp {
             snapshot_manager: SnapshotManager::new(),
             export_manager: ExportManager::new(),
             theme: Theme::dark(),
+            undo_redo_manager: UndoRedoManager::new(),
+            template_manager: TemplateManager::new(),
             
             // UI panels
             show_chapters_panel: true,
@@ -202,6 +240,7 @@ impl StoryForgeApp {
             chapters: HashMap::new(),
             connections: HashMap::new(),
             research_items: HashMap::new(),
+            comments: CommentManager::new(),
             settings: ProjectSettings::default(),
         };
         self.current_file = None;
@@ -300,7 +339,7 @@ impl StoryForgeApp {
         if self.project.chapters.remove(id).is_some() {
             // Remove associated connections
             self.project.connections.retain(|_, conn| {
-                conn.from_id != id && conn.to_id != id
+                conn.source_id.to_string() != id && conn.target_id.to_string() != id
             });
             
             if self.selected_chapter_id.as_ref() == Some(&id.to_string()) {
@@ -325,12 +364,14 @@ impl StoryForgeApp {
     pub fn create_connection(&mut self, from_id: String, to_id: String) {
         let id = Uuid::new_v4().to_string();
         let connection = Connection {
-            id: id.clone(),
-            from_id,
-            to_id,
-            style: crate::connection::ConnectionStyle::Curved,
-            color: egui::Color32::from_rgb(150, 150, 150),
-            label: String::new(),
+            id: Uuid::new_v4(),
+            from_id: Uuid::parse_str(&from_id).unwrap_or(Uuid::nil()),
+            to_id: Uuid::parse_str(&to_id).unwrap_or(Uuid::nil()),
+            style: "Curved".to_string(),
+            color: "#808080".to_string(),
+            width: 2.0,
+            hovered: false,
+            selected: false,
         };
         
         self.project.connections.insert(id, connection);
@@ -340,6 +381,21 @@ impl StoryForgeApp {
     pub fn delete_connection(&mut self, id: &str) {
         self.project.connections.remove(id);
         self.mark_dirty();
+    }
+    
+    // Comment operations
+    pub fn apply_layout(&mut self, mut layout: impl LayoutAlgorithm) {
+        let mut chapters: Vec<_> = self.project.chapters.values().cloned().collect();
+        
+        if let Ok(()) = layout.apply(&mut chapters) {
+            // Update the chapters in the project
+            for chapter in chapters {
+                if let Some(existing) = self.project.chapters.get_mut(&chapter.id.to_string()) {
+                    existing.position = chapter.position;
+                }
+            }
+            self.mark_dirty();
+        }
     }
     
     // Research operations
@@ -604,11 +660,17 @@ impl StoryForgeApp {
                 
                 ui.menu_button("Edit", |ui| {
                     if ui.button("Undo").clicked() {
-                        // TODO: Implement undo
+                        if let Ok(Some(_command)) = self.undo_redo_manager.undo() {
+                            // TODO: Apply the undo operation to the project
+                            self.mark_dirty();
+                        }
                         ui.close_menu();
                     }
                     if ui.button("Redo").clicked() {
-                        // TODO: Implement redo
+                        if let Ok(Some(_command)) = self.undo_redo_manager.redo() {
+                            // TODO: Apply the redo operation to the project
+                            self.mark_dirty();
+                        }
                         ui.close_menu();
                     }
                     ui.separator();
@@ -623,7 +685,55 @@ impl StoryForgeApp {
                     }
                 });
                 
+                ui.menu_button("Comments", |ui| {
+                    if ui.button("➕ Add Comment Box").clicked() {
+                        self.create_comment_box(
+                            "New Comment".to_string(),
+                            "Enter your comment here...".to_string(),
+                            (400.0, 300.0)
+                        );
+                        ui.close_menu();
+                    }
+                });
+                
+                ui.menu_button("Templates", |ui| {
+                    for template in self.template_manager.get_available_templates() {
+                        if ui.button(&template.name).clicked() {
+                            self.apply_template(&template.id);
+                            ui.close_menu();
+                        }
+                    }
+                });
+                
+                ui.menu_button("Layouts", |ui| {
+                    if ui.button("Tree Layout").clicked() {
+                        self.apply_layout(TreeLayout::new());
+                        ui.close_menu();
+                    }
+                    if ui.button("Circular Layout").clicked() {
+                        self.apply_layout(CircularLayout::new());
+                        ui.close_menu();
+                    }
+                    if ui.button("Grid Layout").clicked() {
+                        self.apply_layout(GridLayout::new());
+                        ui.close_menu();
+                    }
+                    if ui.button("Spiral Layout").clicked() {
+                        self.apply_layout(SpiralLayout::new());
+                        ui.close_menu();
+                    }
+                    if ui.button("Force Directed").clicked() {
+                        self.apply_layout(ForceDirectedLayout::new());
+                        ui.close_menu();
+                    }
+                });
+                
                 ui.menu_button("View", |ui| {
+                    ui.radio_value(&mut self.current_view, ViewState::Plot, "Plot Map");
+                    ui.radio_value(&mut self.current_view, ViewState::Writing, "Writing Editor");
+                    ui.radio_value(&mut self.current_view, ViewState::Research, "Research");
+                    ui.radio_value(&mut self.current_view, ViewState::Settings, "Settings");
+                    ui.separator();
                     if ui.checkbox(&mut self.show_chapters_panel, "Chapters Panel").clicked() {
                         ui.close_menu();
                     }
@@ -700,6 +810,15 @@ impl StoryForgeApp {
     }
     
     fn show_main_content(&mut self, ctx: &egui::Context) {
+        match self.current_view {
+            ViewState::Plot => self.show_plot_view(ctx),
+            ViewState::Writing => self.show_writing_view(ctx),
+            ViewState::Research => self.show_research_view(ctx),
+            ViewState::Settings => self.show_settings_view(ctx),
+        }
+    }
+    
+    fn show_plot_view(&mut self, ctx: &egui::Context) {
         // Main horizontal layout
         egui::SidePanel::left("chapters_panel")
             .default_width(250.0)
@@ -738,6 +857,27 @@ impl StoryForgeApp {
         }
     }
     
+    fn show_writing_view(&mut self, ctx: &egui::Context) {
+        // Left panel for chapter selection
+        egui::SidePanel::left("writing_chapters_panel")
+            .default_width(250.0)
+            .show(ctx, |ui| {
+                self.show_writing_chapters_panel_ui(ui);
+            });
+        
+        // Main writing area
+        egui::CentralPanel::default().show(ctx, |ui| {
+            self.show_writing_editor_ui(ui);
+        });
+        
+        // Right panel for formatting tools
+        egui::SidePanel::right("writing_tools_panel")
+            .default_width(200.0)
+            .show(ctx, |ui| {
+                self.show_writing_tools_ui(ui);
+            });
+    }
+    
     fn show_chapters_panel_ui(&mut self, ui: &mut egui::Ui) {
         ui.heading("Chapters");
         ui.separator();
@@ -770,9 +910,171 @@ impl StoryForgeApp {
             }
         }
         
+    fn show_writing_chapters_panel_ui(&mut self, ui: &mut egui::Ui) {
+        ui.heading("Chapters");
+        ui.separator();
+        
+        if ui.button("➕ New Chapter").clicked() {
+            let id = self.create_chapter(Vec2::new(0.0, 0.0));
+            self.set_selected_chapter(Some(id));
+        }
+        
+        ui.add_space(10.0);
+        
+        // Chapter list with word counts
+        let mut to_select: Option<String> = None;
+        
+        for (id, chapter) in &self.project.chapters {
+            let is_selected = self.selected_chapter_id.as_ref() == Some(id);
+            
+            ui.horizontal(|ui| {
+                if ui.selectable_label(is_selected, &chapter.title).clicked() {
+                    to_select = Some(id.clone());
+                }
+            });
+            
+            ui.label(format!("{} words", chapter.word_count));
+            ui.separator();
+        }
+        
         if let Some(id) = to_select {
             self.set_selected_chapter(Some(id));
         }
+    }
+    
+    fn show_writing_editor_ui(&mut self, ui: &mut egui::Ui) {
+        if let Some(chapter_id) = &self.selected_chapter_id {
+            if let Some(chapter) = self.project.chapters.get_mut(chapter_id) {
+                ui.heading(&chapter.title);
+                ui.separator();
+                
+                // Word count display
+                ui.horizontal(|ui| {
+                    ui.label(format!("Words: {}", chapter.word_count));
+                    ui.separator();
+                    ui.label(format!("Status: {:?}", chapter.status));
+                });
+                
+                ui.add_space(10.0);
+                
+                // Rich text editor
+                let response = ui.add(
+                    egui::TextEdit::multiline(&mut chapter.content)
+                        .font(egui::FontId::proportional(16.0))
+                        .desired_width(f32::INFINITY)
+                );
+                
+                // Update word count when content changes
+                if response.changed() {
+                    chapter.word_count = chapter.content.split_whitespace().count() as u32;
+                    chapter.modified_at = chrono::Utc::now();
+                    self.mark_dirty();
+                }
+                
+                // Auto-save indicator
+                if self.is_dirty {
+                    ui.separator();
+                    ui.colored_label(egui::Color32::YELLOW, "● Unsaved changes");
+                }
+            } else {
+                ui.centered_and_justified(|ui| {
+                    ui.label("No chapter selected");
+                    ui.label("Select a chapter from the panel to start writing");
+                });
+            }
+        } else {
+            ui.centered_and_justified(|ui| {
+                ui.label("No chapter selected");
+                ui.label("Select a chapter from the panel to start writing");
+            });
+        }
+    }
+    
+    fn show_writing_tools_ui(&mut self, ui: &mut egui::Ui) {
+        ui.heading("Writing Tools");
+        ui.separator();
+        
+        // Formatting tools
+        ui.collapsing("Format", |ui| {
+            ui.horizontal(|ui| {
+                if ui.button("B").clicked() {
+                    // TODO: Bold text
+                }
+                if ui.button("I").clicked() {
+                    // TODO: Italic text
+                }
+                if ui.button("U").clicked() {
+                    // TODO: Underline text
+                }
+            });
+        });
+        
+        ui.collapsing("Writing Modes", |ui| {
+            if ui.button("📝 Normal").clicked() {
+                // TODO: Set normal writing mode
+            }
+            if ui.button("⌨️ Typewriter").clicked() {
+                // TODO: Set typewriter mode
+            }
+            if ui.button("🎯 Focus").clicked() {
+                // TODO: Set distraction-free mode
+            }
+        });
+        
+        ui.collapsing("Statistics", |ui| {
+            if let Some(chapter_id) = &self.selected_chapter_id {
+                if let Some(chapter) = self.project.chapters.get(chapter_id) {
+                    ui.label(format!("Words: {}", chapter.word_count));
+                    ui.label(format!("Characters: {}", chapter.content.chars().count()));
+                    ui.label(format!("Status: {:?}", chapter.status));
+                    
+                    let reading_time = chapter.word_count / 200; // Rough estimate
+                    ui.label(format!("Reading time: ~{} min", reading_time));
+                }
+            } else {
+                ui.label("No chapter selected");
+            }
+        });
+        
+        ui.collapsing("Goals", |ui| {
+            ui.label(format!("Daily goal: {} words", self.project.settings.daily_word_goal));
+            ui.label(format!("Session words: {}", self.get_session_word_count()));
+            
+            let progress = (self.get_session_word_count() as f32 / self.project.settings.daily_word_goal as f32) * 100.0;
+            ui.add(egui::ProgressBar::new(progress / 100.0).show_percentage());
+        });
+    }
+    
+    fn show_settings_view(&mut self, ctx: &egui::Context) {
+        egui::CentralPanel::default().show(ctx, |ui| {
+            ui.heading("Settings");
+            ui.separator();
+            
+            egui::ScrollArea::vertical().show(ui, |ui| {
+                self.show_settings_ui(ui);
+            });
+        });
+    }
+    
+    fn show_research_view(&mut self, ctx: &egui::Context) {
+        // Left panel for research categories
+        egui::SidePanel::left("research_categories_panel")
+            .default_width(200.0)
+            .show(ctx, |ui| {
+                self.show_research_categories_ui(ui);
+            });
+        
+        // Main research content area
+        egui::CentralPanel::default().show(ctx, |ui| {
+            self.show_research_content_ui(ui);
+        });
+        
+        // Right panel for research tools
+        egui::SidePanel::right("research_tools_panel")
+            .default_width(250.0)
+            .show(ctx, |ui| {
+                self.show_research_tools_ui(ui);
+            });
     }
     
     fn show_canvas(&mut self, ui: &mut egui::Ui) {
@@ -807,22 +1109,45 @@ impl StoryForgeApp {
             self.draw_grid(&painter, &rect);
         }
         
-        // Draw connections
+        // Draw hierarchy tree lines first (behind everything)
+        self.draw_hierarchy_tree_lines(&painter, &transform);
+        
+        // Draw connections using new render method
         for connection in self.project.connections.values() {
-            self.draw_connection(&painter, connection, &transform);
+            if let (Some(from_chapter), Some(to_chapter)) = (
+                self.project.chapters.values().find(|c| c.id == connection.source_id.to_string()),
+                self.project.chapters.values().find(|c| c.id == connection.target_id.to_string()),
+            ) {
+                let from_pos = transform.transform_pos(egui::Pos2::new(from_chapter.position.x, from_chapter.position.y));
+                let to_pos = transform.transform_pos(egui::Pos2::new(to_chapter.position.x, to_chapter.position.y));
+                
+                // Use the new Connection.render() method with hover/selected states
+                connection.render(&painter, from_pos, to_pos, self.zoom);
+            }
         }
         
-        // Draw chapters
+        // Draw comment boxes
+        self.draw_comment_boxes(ui, &painter, &transform);
+        
+        // Draw chapters using new paint method with visual effects
+        let time = ui.input(|i| i.time);
         for (id, chapter) in &self.project.chapters {
             let is_selected = self.selected_chapter_id.as_ref() == Some(id);
-            if let Some(response) = self.draw_chapter_node(ui, &painter, chapter, is_selected, &transform) {
-                if response.clicked() {
-                    self.set_selected_chapter(Some(id.clone()));
-                }
-                
-                if response.drag_started() {
-                    // Handle dragging
-                }
+            let pos = transform.transform_pos(egui::Pos2::new(chapter.position.x, chapter.position.y));
+            let radius = 60.0 * self.zoom;
+            
+            // Create a mutable reference for paint method
+            let mut chapter_mut = chapter.clone();
+            chapter_mut.selected = is_selected;
+            chapter_mut.hover = false; // Could be set based on mouse position
+            
+            // Use the new Chapter.paint() method with visual effects
+            chapter_mut.paint(&painter, pos, radius, time);
+            
+            // Create response for interaction
+            let rect = egui::Rect::from_center_size(pos, egui::Vec2::splat(radius * 2.0));
+            if let Some(resp) = ui.allocate_rect(rect, egui::Sense::click_and_drag()).clicked() {
+                self.set_selected_chapter(Some(id.clone()));
             }
         }
         
@@ -985,34 +1310,135 @@ impl StoryForgeApp {
         }
     }
     
+    fn draw_hierarchy_tree_lines(&self, painter: &egui::Painter, transform: &egui::emath::TSTransform) {
+        // Draw tree lines connecting parent-child chapters
+        for chapter in self.project.chapters.values() {
+            if let Some(ref parent_id) = chapter.parent_id {
+                if let Some(parent) = self.project.chapters.get(parent_id) {
+                    let parent_pos = transform.transform_pos(egui::Pos2::new(parent.position.x, parent.position.y));
+                    let child_pos = transform.transform_pos(egui::Pos2::new(chapter.position.x, chapter.position.y));
+                    
+                    // Draw vertical tree line
+                    let mid_x = (parent_pos.x + child_pos.x) / 2.0;
+                    let color = egui::Color32::from_gray(60);
+                    let stroke = egui::Stroke::new(1.5, color);
+                    
+                    // Vertical line from parent
+                    painter.line_segment(
+                        [parent_pos, egui::Pos2::new(parent_pos.x, child_pos.y)],
+                        stroke,
+                    );
+                    // Horizontal line to child
+                    painter.line_segment(
+                        [egui::Pos2::new(parent_pos.x, child_pos.y), child_pos],
+                        stroke,
+                    );
+                }
+            }
+        }
+    }
+    
     fn draw_connection(&self, painter: &egui::Painter, connection: &crate::connection::Connection, transform: &egui::emath::TSTransform) {
         if let (Some(from_chapter), Some(to_chapter)) = (
-            self.project.chapters.get(&connection.from_id),
-            self.project.chapters.get(&connection.to_id),
+            self.project.chapters.values().find(|c| c.id == connection.source_id.to_string()),
+            self.project.chapters.values().find(|c| c.id == connection.target_id.to_string()),
         ) {
             let from_pos = transform.transform_pos(egui::Pos2::new(from_chapter.position.x, from_chapter.position.y));
             let to_pos = transform.transform_pos(egui::Pos2::new(to_chapter.position.x, to_chapter.position.y));
             
-            match connection.style {
-                crate::connection::ConnectionStyle::Straight => {
-                    painter.line_segment([from_pos, to_pos], egui::Stroke::new(2.0, connection.color));
+            let color = parse_hex_color(&connection.color).unwrap_or(egui::Color32::GRAY);
+            
+            match connection.style.as_str() {
+                "Straight" => {
+                    painter.line_segment([from_pos, to_pos], egui::Stroke::new(connection.width, color));
                 }
-                crate::connection::ConnectionStyle::Curved => {
+                "Curved" => {
                     // Draw curved connection
                     let control = (from_pos + to_pos) / 2.0 + egui::Vec2::new(0.0, -50.0);
-                    painter.add(egui::PathShape::line(
-                        vec![from_pos, control, to_pos],
-                        egui::Stroke::new(2.0, connection.color),
-                    ));
+                    let points = [
+                        from_pos,
+                        control,
+                        to_pos,
+                    ];
+                    painter.add(egui::PathShape::line(points.to_vec(), egui::Stroke::new(connection.width, color)));
                 }
-                crate::connection::ConnectionStyle::Dashed => {
+                "Dashed" => {
                     painter.add(egui::PathShape::dashed_line(
                         vec![from_pos, to_pos],
-                        egui::Stroke::new(2.0, connection.color),
-                        5.0,
+                        egui::Stroke::new(connection.width, color),
+                        10.0,
                         5.0,
                     ));
                 }
+                "Dotted" => {
+                    painter.add(egui::PathShape::dashed_line(
+                        vec![from_pos, to_pos],
+                        egui::Stroke::new(connection.width, color),
+                        3.0,
+                        3.0,
+                    ));
+                }
+                "Animated" => {
+                    // Animated dashed line with moving pattern
+                    let time = ui.input(|i| i.time) as f32;
+                    let offset = (time * 50.0) % 20.0;
+                    painter.add(egui::PathShape::dashed_line(
+                        vec![from_pos, to_pos],
+                        egui::Stroke::new(connection.width, color),
+                        8.0,
+                        4.0,
+                    ));
+                }
+            }
+        }
+    }
+    
+    fn draw_comment_boxes(&self, ui: &mut egui::Ui, painter: &egui::Painter, transform: &egui::emath::TSTransform) {
+        for comment_box in self.project.comments.get_visible_comment_boxes() {
+            let pos = transform.transform_pos(egui::Pos2::new(comment_box.position.0, comment_box.position.1));
+            let size = egui::Vec2::new(comment_box.size.0 * self.zoom, comment_box.size.1 * self.zoom);
+            let rect = egui::Rect::from_min_size(pos, size);
+            
+            // Draw comment box background
+            let color = parse_hex_color(&comment_box.color).unwrap_or(egui::Color32::from_rgb(255, 215, 0));
+            painter.rect_filled(rect, 5.0, color);
+            
+            // Draw border
+            painter.rect_stroke(rect, 5.0, egui::Stroke::new(2.0, egui::Color32::BLACK));
+            
+            // Draw title bar
+            let title_height = 25.0 * self.zoom;
+            let title_rect = egui::Rect::from_min_size(pos, egui::Vec2::new(size.x, title_height));
+            painter.rect_filled(title_rect, 5.0, egui::Color32::from_gray(200));
+            
+            // Draw title text
+            let title_pos = pos + egui::Vec2::new(5.0, 2.0);
+            painter.text(
+                title_pos,
+                egui::Align2::LEFT_TOP,
+                &comment_box.title,
+                egui::FontId::proportional(14.0 * self.zoom),
+                egui::Color32::BLACK,
+            );
+            
+            // Draw content if expanded
+            if comment_box.expanded {
+                let content_rect = egui::Rect::from_min_max(
+                    pos + egui::Vec2::new(5.0, title_height + 5.0),
+                    pos + size - egui::Vec2::new(5.0, 5.0),
+                );
+                painter.text(
+                    content_rect.min,
+                    egui::Align2::LEFT_TOP,
+                    &comment_box.content,
+                    egui::FontId::proportional(12.0 * self.zoom),
+                    egui::Color32::BLACK,
+                );
+            }
+            
+            // Handle interaction
+            if ui.allocate_rect(rect, egui::Sense::click()).clicked() {
+                // Could implement comment box selection/editing here
             }
         }
     }
@@ -1066,5 +1492,211 @@ impl StoryForgeApp {
         // Create response for interaction
         let rect = egui::Rect::from_center_size(pos, egui::Vec2::splat(radius * 2.0));
         Some(ui.allocate_rect(rect, egui::Sense::click()))
+    }
+    
+    fn show_settings_view(&mut self, ctx: &egui::Context) {
+        egui::CentralPanel::default().show(ctx, |ui| {
+            ui.heading("Settings");
+            ui.separator();
+            
+            egui::ScrollArea::vertical().show(ui, |ui| {
+                self.show_settings_ui(ui);
+            });
+        });
+    }
+    
+    fn show_settings_ui(&mut self, ui: &mut egui::Ui) {
+        ui.collapsing("🎨 Appearance", |ui| {
+            ui.label("Theme:");
+            ui.horizontal(|ui| {
+                ui.radio_value(&mut self.settings.theme, crate::settings::Theme::Light, "Light");
+                ui.radio_value(&mut self.settings.theme, crate::settings::Theme::Dark, "Dark");
+                ui.radio_value(&mut self.settings.theme, crate::settings::Theme::System, "System");
+            });
+            
+            ui.label("Font Size:");
+            ui.add(egui::Slider::new(&mut self.settings.font_size, 8.0..=24.0));
+            
+            ui.checkbox(&mut self.settings.show_grid, "Show Grid");
+            ui.checkbox(&mut self.settings.snap_to_grid, "Snap to Grid");
+        });
+        
+        ui.collapsing("✏️ Writing", |ui| {
+            ui.label("Autosave Interval (minutes):");
+            ui.add(egui::Slider::new(&mut self.settings.autosave_interval, 1..=60));
+            
+            ui.checkbox(&mut self.settings.spell_check_enabled, "Enable Spell Check");
+            ui.checkbox(&mut self.settings.word_count_goal_enabled, "Enable Word Count Goals");
+            
+            if self.settings.word_count_goal_enabled {
+                ui.label("Daily Word Goal:");
+                ui.add(egui::DragValue::new(&mut self.settings.daily_word_goal).range(100..=10000));
+            }
+        });
+        
+        ui.collapsing("🔗 Connections", |ui| {
+            ui.label("Default Connection Style:");
+            ui.horizontal(|ui| {
+                ui.radio_value(&mut self.settings.default_connection_style, crate::connections::ConnectionStyle::Straight, "Straight");
+                ui.radio_value(&mut self.settings.default_connection_style, crate::connections::ConnectionStyle::Curved, "Curved");
+                ui.radio_value(&mut self.settings.default_connection_style, crate::connections::ConnectionStyle::Dashed, "Dashed");
+            });
+            
+            ui.checkbox(&mut self.settings.show_connection_labels, "Show Connection Labels");
+        });
+        
+        ui.collapsing("💾 Data Management", |ui| {
+            if ui.button("💾 Save Project").clicked() {
+                self.save_project();
+            }
+            
+            if ui.button("📂 Load Project").clicked() {
+                self.load_project();
+            }
+            
+            ui.separator();
+            
+            if ui.button("📤 Export Project").clicked() {
+                // TODO: Implement export functionality
+            }
+            
+            if ui.button("📥 Import Project").clicked() {
+                // TODO: Implement import functionality
+            }
+        });
+        
+        ui.collapsing("ℹ️ About", |ui| {
+            ui.label("StoryForge v0.1.0");
+            ui.label("A visual story planning and writing tool");
+            ui.label("Built with Rust and egui");
+            
+            ui.separator();
+            
+            if ui.button("📖 View Documentation").clicked() {
+                // TODO: Open documentation
+            }
+            
+            if ui.button("🐛 Report Bug").clicked() {
+                // TODO: Open bug report
+            }
+        });
+    }
+    
+    fn show_research_view(&mut self, ctx: &egui::Context) {
+        // Left panel for research categories
+        egui::SidePanel::left("research_categories_panel")
+            .default_width(200.0)
+            .show(ctx, |ui| {
+                self.show_research_categories_ui(ui);
+            });
+        
+        // Main research content area
+        egui::CentralPanel::default().show(ctx, |ui| {
+            self.show_research_content_ui(ui);
+        });
+        
+        // Right panel for research tools
+        egui::SidePanel::right("research_tools_panel")
+            .default_width(250.0)
+            .show(ctx, |ui| {
+                self.show_research_tools_ui(ui);
+            });
+    }
+    
+    fn show_research_categories_ui(&mut self, ui: &mut egui::Ui) {
+        ui.heading("Research Categories");
+        ui.separator();
+        
+        ui.collapsing("📚 World Building", |ui| {
+            ui.label("Geography");
+            ui.label("Culture & Society");
+            ui.label("History & Lore");
+            ui.label("Magic Systems");
+            ui.label("Technology");
+        });
+        
+        ui.collapsing("👥 Characters", |ui| {
+            ui.label("Character Profiles");
+            ui.label("Relationships");
+            ui.label("Motivations");
+            ui.label("Backstories");
+            ui.label("Development Arcs");
+        });
+        
+        ui.collapsing("📖 Plot Elements", |ui| {
+            ui.label("Plot Points");
+            ui.label("Conflicts");
+            ui.label("Themes");
+            ui.label("Subplots");
+            ui.label("Twists & Turns");
+        });
+        
+        ui.collapsing("🔍 Reference Materials", |ui| {
+            ui.label("Articles");
+            ui.label("Images");
+            ui.label("Videos");
+            ui.label("Books");
+            ui.label("Websites");
+        });
+        
+        ui.collapsing("💡 Ideas & Inspiration", |ui| {
+            ui.label("Story Ideas");
+            ui.label("Character Concepts");
+            ui.label("Setting Ideas");
+            ui.label("Dialogue Snippets");
+            ui.label("Scene Concepts");
+        });
+    }
+    
+    fn show_research_content_ui(&mut self, ui: &mut egui::Ui) {
+        ui.heading("Research Content");
+        ui.separator();
+        
+        ui.horizontal(|ui| {
+            if ui.button("📝 New Note").clicked() {
+                // TODO: Create new research note
+            }
+            
+            if ui.button("📎 Attach File").clicked() {
+                // TODO: Attach file to research
+            }
+            
+            if ui.button("🔗 Add Link").clicked() {
+                // TODO: Add web link
+            }
+        });
+        
+        ui.separator();
+        
+        egui::ScrollArea::vertical().show(ui, |ui| {
+            ui.label("No research content selected.");
+            ui.label("Select a category from the left panel to view research notes.");
+        });
+    }
+    
+    fn show_research_tools_ui(&mut self, ui: &mut egui::Ui) {
+        ui.heading("Research Tools");
+        ui.separator();
+        
+        ui.collapsing("🔍 Search", |ui| {
+            ui.label("Search all research:");
+            ui.text_edit_singleline(&mut String::new()); // TODO: Add search functionality
+            
+            if ui.button("Search").clicked() {
+                // TODO: Implement search
+            }
+        });
+        
+        ui.collapsing("🏷️ Tags", |ui| {
+            ui.label("Filter by tags:");
+            // TODO: Add tag filtering
+        });
+        
+        ui.collapsing("📊 Statistics", |ui| {
+            ui.label("Research Notes: 0");
+            ui.label("Attached Files: 0");
+            ui.label("Web Links: 0");
+            ui.label("Total Size: 0 MB");
+        });
     }
 }

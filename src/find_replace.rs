@@ -1,5 +1,4 @@
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FindReplaceManager {
@@ -82,9 +81,25 @@ impl FindReplaceManager {
         let lines: Vec<&str> = text.lines().collect();
 
         if use_regex {
-            self.find_with_regex(query, text, case_sensitive, chapter_id, research_id, &mut results);
+            self.find_with_regex(
+                query,
+                text,
+                case_sensitive,
+                chapter_id,
+                research_id,
+                &mut results,
+            );
         } else {
-            self.find_with_text(query, text, case_sensitive, whole_word, chapter_id, research_id, &lines, &mut results);
+            self.find_with_text(
+                query,
+                text,
+                case_sensitive,
+                whole_word,
+                chapter_id,
+                research_id,
+                &lines,
+                &mut results,
+            );
         }
 
         results
@@ -121,12 +136,13 @@ impl FindReplaceManager {
 
                 // Check whole word constraint
                 if whole_word {
-                    let before = start.checked_sub(1).and_then(|i| search_text.chars().nth(i));
+                    let before = start
+                        .checked_sub(1)
+                        .and_then(|i| search_text.chars().nth(i));
                     let after = search_text.chars().nth(end);
 
-                    let is_word_boundary = |c: Option<char>| {
-                        c.map_or(true, |c| !c.is_alphanumeric() && c != '_')
-                    };
+                    let is_word_boundary =
+                        |c: Option<char>| c.map_or(true, |c| !c.is_alphanumeric() && c != '_');
 
                     if !is_word_boundary(before) || !is_word_boundary(after) {
                         pos = end;
@@ -157,7 +173,7 @@ impl FindReplaceManager {
 
                 results.push(SearchResult {
                     chapter_id,
-                    research_id,
+                    research_id: research_id.clone(),
                     line_number,
                     start_position: start,
                     end_position: end,
@@ -184,7 +200,7 @@ impl FindReplaceManager {
         results: &mut Vec<SearchResult>,
     ) {
         let mut regex_builder = regex::RegexBuilder::new(pattern);
-        
+
         if !case_sensitive {
             regex_builder.case_insensitive(true);
         }
@@ -211,7 +227,7 @@ impl FindReplaceManager {
 
                 results.push(SearchResult {
                     chapter_id,
-                    research_id,
+                    research_id: research_id.clone(),
                     line_number: line_num + 1,
                     start_position: absolute_start,
                     end_position: absolute_end,
@@ -321,12 +337,13 @@ impl FindReplaceManager {
 
                     // Check whole word constraint
                     if whole_word {
-                        let before = start.checked_sub(1).and_then(|i| search_text.chars().nth(i));
+                        let before = start
+                            .checked_sub(1)
+                            .and_then(|i| search_text.chars().nth(i));
                         let after = search_text.chars().nth(end);
 
-                        let is_word_boundary = |c: Option<char>| {
-                            c.map_or(true, |c| !c.is_alphanumeric() && c != '_')
-                        };
+                        let is_word_boundary =
+                            |c: Option<char>| c.map_or(true, |c| !c.is_alphanumeric() && c != '_');
 
                         if !is_word_boundary(before) || !is_word_boundary(after) {
                             pos = end;
@@ -345,7 +362,14 @@ impl FindReplaceManager {
             }
         }
 
-        self.add_replace_history(query, replacement, case_sensitive, whole_word, use_regex, replacements);
+        self.add_replace_history(
+            query,
+            replacement,
+            case_sensitive,
+            whole_word,
+            use_regex,
+            replacements,
+        );
 
         (result, replacements)
     }
@@ -377,7 +401,10 @@ impl FindReplaceManager {
         total_replacements
     }
 
-    pub fn navigate_to_next_match(&mut self, results: &[SearchResult]) -> Option<&SearchResult> {
+    pub fn navigate_to_next_match<'a>(
+        &mut self,
+        results: &'a [SearchResult],
+    ) -> Option<&'a SearchResult> {
         if results.is_empty() {
             return None;
         }
@@ -386,7 +413,10 @@ impl FindReplaceManager {
         Some(&results[self.current_match_index])
     }
 
-    pub fn navigate_to_previous_match(&mut self, results: &[SearchResult]) -> Option<&SearchResult> {
+    pub fn navigate_to_previous_match<'a>(
+        &mut self,
+        results: &'a [SearchResult],
+    ) -> Option<&'a SearchResult> {
         if results.is_empty() {
             return None;
         }
@@ -399,7 +429,7 @@ impl FindReplaceManager {
         Some(&results[self.current_match_index])
     }
 
-    pub fn get_current_match(&self, results: &[SearchResult]) -> Option<&SearchResult> {
+    pub fn get_current_match<'a>(&self, results: &'a [SearchResult]) -> Option<&'a SearchResult> {
         if results.is_empty() {
             return None;
         }
@@ -419,7 +449,13 @@ impl FindReplaceManager {
         0
     }
 
-    fn add_search_history(&mut self, query: &str, case_sensitive: bool, whole_word: bool, use_regex: bool) {
+    fn add_search_history(
+        &mut self,
+        query: &str,
+        case_sensitive: bool,
+        whole_word: bool,
+        use_regex: bool,
+    ) {
         let search_query = SearchQuery {
             query: query.to_string(),
             case_sensitive,
@@ -497,7 +533,7 @@ mod tests {
     fn test_find_text() {
         let mut manager = FindReplaceManager::new();
         let text = "Hello world, hello universe";
-        
+
         let results = manager.find("hello", text, false, false, false, Some(1), None);
         assert_eq!(results.len(), 2);
     }
@@ -506,7 +542,7 @@ mod tests {
     fn test_find_case_sensitive() {
         let mut manager = FindReplaceManager::new();
         let text = "Hello world, hello universe";
-        
+
         let results = manager.find("Hello", text, true, false, false, Some(1), None);
         assert_eq!(results.len(), 1);
     }
@@ -515,7 +551,7 @@ mod tests {
     fn test_find_whole_word() {
         let mut manager = FindReplaceManager::new();
         let text = "The cat sat on the caterpillar";
-        
+
         let results = manager.find("cat", text, false, true, false, Some(1), None);
         assert_eq!(results.len(), 1);
     }
@@ -524,7 +560,7 @@ mod tests {
     fn test_replace_text() {
         let mut manager = FindReplaceManager::new();
         let text = "Hello world, hello universe";
-        
+
         let (new_text, count) = manager.replace("hello", "Hi", text, false, false, false);
         assert_eq!(count, 2);
         assert_eq!(new_text, "Hi world, Hi universe");
@@ -534,7 +570,7 @@ mod tests {
     fn test_replace_case_sensitive() {
         let mut manager = FindReplaceManager::new();
         let text = "Hello world, hello universe";
-        
+
         let (new_text, count) = manager.replace("Hello", "Hi", text, true, false, false);
         assert_eq!(count, 1);
         assert_eq!(new_text, "Hi world, hello universe");
@@ -545,7 +581,7 @@ mod tests {
         let mut manager = FindReplaceManager::new();
         manager.find("test", "test text", false, false, false, Some(1), None);
         manager.find("hello", "hello world", false, false, false, Some(1), None);
-        
+
         let history = manager.get_search_history();
         assert_eq!(history.len(), 2);
         assert_eq!(history[0].query, "hello");
@@ -555,13 +591,13 @@ mod tests {
     fn test_navigation() {
         let mut manager = FindReplaceManager::new();
         let text = "one two three one two three";
-        
+
         let results = manager.find("one", text, false, false, false, Some(1), None);
-        
+
         if let Some(match1) = manager.navigate_to_next_match(&results) {
             assert_eq!(match1.line_number, 1);
         }
-        
+
         if let Some(match2) = manager.navigate_to_next_match(&results) {
             assert_eq!(match2.line_number, 1);
         }
@@ -574,7 +610,7 @@ mod tests {
             (1, "Hello world".to_string()),
             (2, "Hello universe".to_string()),
         ];
-        
+
         let results = manager.find_all("hello", &chapters, &[], false, false, false);
         assert_eq!(results.len(), 2);
     }
@@ -583,7 +619,7 @@ mod tests {
     fn test_context() {
         let mut manager = FindReplaceManager::new();
         let text = "The quick brown fox jumps over the lazy dog";
-        
+
         let results = manager.find("fox", text, false, false, false, Some(1), None);
         assert_eq!(results.len(), 1);
         assert!(results[0].context_before.contains("brown"));

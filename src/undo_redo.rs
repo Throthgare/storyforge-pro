@@ -1,5 +1,6 @@
+use crate::connections::Connection;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use uuid::Uuid;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum Command {
@@ -22,40 +23,40 @@ pub struct AddChapterCommand {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RemoveChapterCommand {
-    pub chapter_id: u32,
+    pub chapter_id: Uuid,
     pub chapter: crate::chapter::Chapter,
     pub index: usize,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UpdateChapterCommand {
-    pub chapter_id: u32,
+    pub chapter_id: Uuid,
     pub old_chapter: crate::chapter::Chapter,
     pub new_chapter: crate::chapter::Chapter,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AddConnectionCommand {
-    pub connection: crate::chapter::Connection,
+    pub connection: Connection,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RemoveConnectionCommand {
-    pub source_id: u32,
-    pub target_id: u32,
-    pub connection: crate::chapter::Connection,
+    pub source_id: Uuid,
+    pub target_id: Uuid,
+    pub connection: Connection,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MoveNodeCommand {
-    pub chapter_id: u32,
+    pub chapter_id: Uuid,
     pub old_position: (f32, f32),
     pub new_position: (f32, f32),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ChangeNodePropertyCommand {
-    pub chapter_id: u32,
+    pub chapter_id: Uuid,
     pub property_name: String,
     pub old_value: String,
     pub new_value: String,
@@ -63,7 +64,7 @@ pub struct ChangeNodePropertyCommand {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ChangeNodePositionCommand {
-    pub chapter_id: u32,
+    pub chapter_id: Uuid,
     pub old_x: f32,
     pub old_y: f32,
     pub new_x: f32,
@@ -131,20 +132,22 @@ impl UndoRedoManager {
     pub fn end_batch(&mut self) -> Result<(), String> {
         self.batch_mode = false;
 
-        if self.batch_commands.is_empty() {
+        let batch_commands = std::mem::take(&mut self.batch_commands);
+
+        if batch_commands.is_empty() {
             return Ok(());
         }
 
-        if self.batch_commands.len() == 1 {
-            self.execute(self.batch_commands.pop().unwrap())?;
+        if batch_commands.len() == 1 {
+            self.execute(batch_commands.into_iter().next().unwrap())?;
         } else {
             let batch_command = BatchCommand {
-                commands: self.batch_commands.clone(),
+                commands: batch_commands,
             };
             self.execute(Command::BatchCommand(batch_command))?;
         }
 
-        self.batch_commands.clear();
+        // self.batch_commands is already cleared by take
         Ok(())
     }
 
@@ -254,8 +257,8 @@ impl ProjectCommandExecutor {
             }
             Command::MoveNode(cmd) => {
                 if let Some(chapter) = self.project.get_chapter_mut(cmd.chapter_id) {
-                    chapter.x = cmd.new_position.0;
-                    chapter.y = cmd.new_position.1;
+                    chapter.set_x(cmd.new_position.0);
+                    chapter.set_y(cmd.new_position.1);
                 }
             }
             Command::ChangeNodeProperty(cmd) => {
@@ -263,12 +266,14 @@ impl ProjectCommandExecutor {
                     match cmd.property_name.as_str() {
                         "title" => chapter.title = cmd.new_value.clone(),
                         "status" => {
-                            chapter.status = serde_json::from_str(&format!("&quot;{}&quot;", cmd.new_value))
-                                .unwrap_or(crate::chapter::NodeStatus::Draft);
+                            chapter.status =
+                                serde_json::from_str(&format!("&quot;{}&quot;", cmd.new_value))
+                                    .unwrap_or(crate::chapter::NodeStatus::Draft);
                         }
                         "priority" => {
-                            chapter.priority = serde_json::from_str(&format!("&quot;{}&quot;", cmd.new_value))
-                                .unwrap_or(crate::chapter::NodePriority::Medium);
+                            chapter.priority =
+                                serde_json::from_str(&format!("&quot;{}&quot;", cmd.new_value))
+                                    .unwrap_or(crate::chapter::NodePriority::Medium);
                         }
                         _ => {}
                     }
@@ -276,8 +281,8 @@ impl ProjectCommandExecutor {
             }
             Command::ChangeNodePosition(cmd) => {
                 if let Some(chapter) = self.project.get_chapter_mut(cmd.chapter_id) {
-                    chapter.x = cmd.new_x;
-                    chapter.y = cmd.new_y;
+                    chapter.set_x(cmd.new_x);
+                    chapter.set_y(cmd.new_y);
                 }
             }
             Command::BatchCommand(cmd) => {
@@ -322,7 +327,9 @@ impl ProjectCommandExecutor {
             }
             Command::AddConnection(cmd) => {
                 if let Some(chapter) = self.project.get_chapter_mut(cmd.connection.source_id) {
-                    chapter.connections.retain(|c| c.target_id != cmd.connection.target_id);
+                    chapter
+                        .connections
+                        .retain(|c| c.target_id != cmd.connection.target_id);
                 }
             }
             Command::RemoveConnection(cmd) => {
@@ -332,8 +339,8 @@ impl ProjectCommandExecutor {
             }
             Command::MoveNode(cmd) => {
                 if let Some(chapter) = self.project.get_chapter_mut(cmd.chapter_id) {
-                    chapter.x = cmd.old_position.0;
-                    chapter.y = cmd.old_position.1;
+                    chapter.set_x(cmd.old_position.0);
+                    chapter.set_y(cmd.old_position.1);
                 }
             }
             Command::ChangeNodeProperty(cmd) => {
@@ -341,12 +348,14 @@ impl ProjectCommandExecutor {
                     match cmd.property_name.as_str() {
                         "title" => chapter.title = cmd.old_value,
                         "status" => {
-                            chapter.status = serde_json::from_str(&format!("&quot;{}&quot;", cmd.old_value))
-                                .unwrap_or(crate::chapter::NodeStatus::Draft);
+                            chapter.status =
+                                serde_json::from_str(&format!("&quot;{}&quot;", cmd.old_value))
+                                    .unwrap_or(crate::chapter::NodeStatus::Draft);
                         }
                         "priority" => {
-                            chapter.priority = serde_json::from_str(&format!("&quot;{}&quot;", cmd.old_value))
-                                .unwrap_or(crate::chapter::NodePriority::Medium);
+                            chapter.priority =
+                                serde_json::from_str(&format!("&quot;{}&quot;", cmd.old_value))
+                                    .unwrap_or(crate::chapter::NodePriority::Medium);
                         }
                         _ => {}
                     }
@@ -354,8 +363,8 @@ impl ProjectCommandExecutor {
             }
             Command::ChangeNodePosition(cmd) => {
                 if let Some(chapter) = self.project.get_chapter_mut(cmd.chapter_id) {
-                    chapter.x = cmd.old_x;
-                    chapter.y = cmd.old_y;
+                    chapter.set_x(cmd.old_x);
+                    chapter.set_y(cmd.old_y);
                 }
             }
             Command::BatchCommand(cmd) => {
@@ -400,7 +409,8 @@ impl ProjectCommandExecutor {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::chapter::{Chapter, NodeType, NodeStatus, Connection};
+    use crate::chapter::{Chapter, NodeStatus, NodeType};
+    use crate::connections::Connection;
 
     #[test]
     fn test_undo_redo_manager() {
@@ -409,7 +419,7 @@ mod tests {
         assert!(!manager.can_redo());
 
         let command = Command::MoveNode(MoveNodeCommand {
-            chapter_id: 1,
+            chapter_id: Uuid::new_v4(),
             old_position: (0.0, 0.0),
             new_position: (100.0, 100.0),
         });
@@ -428,17 +438,21 @@ mod tests {
         let mut manager = UndoRedoManager::new();
         manager.begin_batch();
 
-        manager.execute(Command::MoveNode(MoveNodeCommand {
-            chapter_id: 1,
-            old_position: (0.0, 0.0),
-            new_position: (100.0, 100.0),
-        })).unwrap();
+        manager
+            .execute(Command::MoveNode(MoveNodeCommand {
+                chapter_id: Uuid::new_v4(),
+                old_position: (0.0, 0.0),
+                new_position: (100.0, 100.0),
+            }))
+            .unwrap();
 
-        manager.execute(Command::MoveNode(MoveNodeCommand {
-            chapter_id: 2,
-            old_position: (0.0, 0.0),
-            new_position: (200.0, 200.0),
-        })).unwrap();
+        manager
+            .execute(Command::MoveNode(MoveNodeCommand {
+                chapter_id: Uuid::new_v4(),
+                old_position: (0.0, 0.0),
+                new_position: (200.0, 200.0),
+            }))
+            .unwrap();
 
         manager.end_batch().unwrap();
         assert_eq!(manager.get_undo_stack_size(), 1);
@@ -449,7 +463,7 @@ mod tests {
         let project = crate::project::Project::new("Test".to_string());
         let mut executor = ProjectCommandExecutor::new(project);
 
-        let chapter = Chapter::new("Test Chapter".to_string(), NodeType::Chapter);
+        let chapter = Chapter::new(NodeType::Chapter, "Test Chapter".to_string());
         let command = Command::AddChapter(AddChapterCommand {
             chapter: chapter.clone(),
             index: None,
@@ -470,12 +484,14 @@ mod tests {
         let mut manager = UndoRedoManager::new();
         manager.set_max_undo_steps(3);
 
-        for i in 0..5 {
-            manager.execute(Command::MoveNode(MoveNodeCommand {
-                chapter_id: i,
-                old_position: (0.0, 0.0),
-                new_position: (100.0, 100.0),
-            })).unwrap();
+        for _i in 0..5 {
+            manager
+                .execute(Command::MoveNode(MoveNodeCommand {
+                    chapter_id: Uuid::new_v4(),
+                    old_position: (0.0, 0.0),
+                    new_position: (100.0, 100.0),
+                }))
+                .unwrap();
         }
 
         assert_eq!(manager.get_undo_stack_size(), 3);

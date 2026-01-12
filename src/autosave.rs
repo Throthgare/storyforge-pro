@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
 use std::fs;
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -10,6 +10,7 @@ pub struct AutosaveManager {
     pub max_autosaves: usize,
     pub autosave_directory: PathBuf,
     pub autosaves: Vec<AutosaveEntry>,
+    #[serde(skip)]
     pub last_autosave: Option<Instant>,
     pub project_name: String,
 }
@@ -61,7 +62,11 @@ impl AutosaveManager {
         }
     }
 
-    pub fn create_autosave(&mut self, project: &crate::project::Project, description: String) -> Result<String, String> {
+    pub fn create_autosave(
+        &mut self,
+        project: &crate::project::Project,
+        description: String,
+    ) -> Result<String, String> {
         if !self.enabled {
             return Err("Autosave is disabled".to_string());
         }
@@ -78,13 +83,12 @@ impl AutosaveManager {
         let file_path = self.autosave_directory.join(&filename);
 
         // Save project to autosave file
-        project.save_to_file(&file_path)
+        project
+            .save_to_file(&file_path)
             .map_err(|e| format!("Failed to create autosave: {}", e))?;
 
         // Get file size
-        let size_bytes = fs::metadata(&file_path)
-            .map(|m| m.len())
-            .unwrap_or(0);
+        let size_bytes = fs::metadata(&file_path).map(|m| m.len()).unwrap_or(0);
 
         // Create autosave entry
         let entry = AutosaveEntry {
@@ -105,7 +109,9 @@ impl AutosaveManager {
     }
 
     pub fn load_autosave(&self, id: &str) -> Result<crate::project::Project, String> {
-        let entry = self.autosaves.iter()
+        let entry = self
+            .autosaves
+            .iter()
             .find(|e| e.id == id)
             .ok_or_else(|| format!("Autosave {} not found", id))?;
 
@@ -114,7 +120,9 @@ impl AutosaveManager {
     }
 
     pub fn delete_autosave(&mut self, id: &str) -> Result<(), String> {
-        let pos = self.autosaves.iter()
+        let pos = self
+            .autosaves
+            .iter()
             .position(|e| e.id == id)
             .ok_or_else(|| format!("Autosave {} not found", id))?;
 
@@ -166,9 +174,8 @@ impl AutosaveManager {
     }
 
     fn cleanup_orphaned_files(&mut self) {
-        let autosave_ids: std::collections::HashSet<_> = self.autosaves.iter()
-            .map(|e| e.file_path.clone())
-            .collect();
+        let autosave_ids: std::collections::HashSet<_> =
+            self.autosaves.iter().map(|e| e.file_path.clone()).collect();
 
         if let Ok(entries) = fs::read_dir(&self.autosave_directory) {
             for entry in entries.flatten() {
@@ -194,7 +201,8 @@ impl AutosaveManager {
     }
 
     pub fn export_autosave(&self, id: &str, destination: &PathBuf) -> Result<(), String> {
-        let entry = self.get_autosave(id)
+        let entry = self
+            .get_autosave(id)
             .ok_or_else(|| format!("Autosave {} not found", id))?;
 
         fs::copy(&entry.file_path, destination)
@@ -203,7 +211,11 @@ impl AutosaveManager {
         Ok(())
     }
 
-    pub fn import_autosave(&mut self, source: &PathBuf, description: String) -> Result<String, String> {
+    pub fn import_autosave(
+        &mut self,
+        source: &PathBuf,
+        description: String,
+    ) -> Result<String, String> {
         // Validate that it's a valid project file
         let _project = crate::project::Project::load_from_file(source)
             .map_err(|e| format!("Invalid project file: {}", e))?;
@@ -213,12 +225,9 @@ impl AutosaveManager {
         let filename = format!("{}_{}.json", self.project_name, id);
         let destination = self.autosave_directory.join(&filename);
 
-        fs::copy(source, &destination)
-            .map_err(|e| format!("Failed to copy file: {}", e))?;
+        fs::copy(source, &destination).map_err(|e| format!("Failed to copy file: {}", e))?;
 
-        let size_bytes = fs::metadata(&destination)
-            .map(|m| m.len())
-            .unwrap_or(0);
+        let size_bytes = fs::metadata(&destination).map(|m| m.len()).unwrap_or(0);
 
         let entry = AutosaveEntry {
             id: id.clone(),
@@ -269,8 +278,9 @@ mod tests {
     #[test]
     fn test_autosave_manager_creation() {
         let temp_dir = TempDir::new().unwrap();
-        let manager = AutosaveManager::new(temp_dir.path().to_path_buf(), "test_project".to_string());
-        
+        let manager =
+            AutosaveManager::new(temp_dir.path().to_path_buf(), "test_project".to_string());
+
         assert!(manager.enabled);
         assert_eq!(manager.interval_seconds, 300);
     }
@@ -278,10 +288,11 @@ mod tests {
     #[test]
     fn test_should_autosave() {
         let temp_dir = TempDir::new().unwrap();
-        let mut manager = AutosaveManager::new(temp_dir.path().to_path_buf(), "test_project".to_string());
-        
+        let mut manager =
+            AutosaveManager::new(temp_dir.path().to_path_buf(), "test_project".to_string());
+
         assert!(manager.should_autosave());
-        
+
         manager.last_autosave = Some(Instant::now());
         assert!(!manager.should_autosave());
     }
@@ -289,11 +300,14 @@ mod tests {
     #[test]
     fn test_create_autosave() {
         let temp_dir = TempDir::new().unwrap();
-        let mut manager = AutosaveManager::new(temp_dir.path().to_path_buf(), "test_project".to_string());
-        
+        let mut manager =
+            AutosaveManager::new(temp_dir.path().to_path_buf(), "test_project".to_string());
+
         let project = Project::new("Test Project".to_string());
-        let id = manager.create_autosave(&project, "Test autosave".to_string()).unwrap();
-        
+        let id = manager
+            .create_autosave(&project, "Test autosave".to_string())
+            .unwrap();
+
         assert!(!id.is_empty());
         assert_eq!(manager.get_autosave_count(), 1);
     }
@@ -301,12 +315,15 @@ mod tests {
     #[test]
     fn test_load_autosave() {
         let temp_dir = TempDir::new().unwrap();
-        let mut manager = AutosaveManager::new(temp_dir.path().to_path_buf(), "test_project".to_string());
-        
+        let mut manager =
+            AutosaveManager::new(temp_dir.path().to_path_buf(), "test_project".to_string());
+
         let mut project = Project::new("Test Project".to_string());
         project.name = "Original Name".to_string();
-        let id = manager.create_autosave(&project, "Test autosave".to_string()).unwrap();
-        
+        let id = manager
+            .create_autosave(&project, "Test autosave".to_string())
+            .unwrap();
+
         let loaded = manager.load_autosave(&id).unwrap();
         assert_eq!(loaded.name, "Original Name");
     }
@@ -314,11 +331,14 @@ mod tests {
     #[test]
     fn test_delete_autosave() {
         let temp_dir = TempDir::new().unwrap();
-        let mut manager = AutosaveManager::new(temp_dir.path().to_path_buf(), "test_project".to_string());
-        
+        let mut manager =
+            AutosaveManager::new(temp_dir.path().to_path_buf(), "test_project".to_string());
+
         let project = Project::new("Test Project".to_string());
-        let id = manager.create_autosave(&project, "Test autosave".to_string()).unwrap();
-        
+        let id = manager
+            .create_autosave(&project, "Test autosave".to_string())
+            .unwrap();
+
         manager.delete_autosave(&id).unwrap();
         assert_eq!(manager.get_autosave_count(), 0);
     }
@@ -326,26 +346,34 @@ mod tests {
     #[test]
     fn test_max_autosaves() {
         let temp_dir = TempDir::new().unwrap();
-        let mut manager = AutosaveManager::new(temp_dir.path().to_path_buf(), "test_project".to_string());
+        let mut manager =
+            AutosaveManager::new(temp_dir.path().to_path_buf(), "test_project".to_string());
         manager.set_max_autosaves(3);
-        
+
         let project = Project::new("Test Project".to_string());
         for i in 0..5 {
-            manager.create_autosave(&project, format!("Autosave {}", i)).unwrap();
+            manager
+                .create_autosave(&project, format!("Autosave {}", i))
+                .unwrap();
         }
-        
+
         assert!(manager.get_autosave_count() <= 3);
     }
 
     #[test]
     fn test_autosave_statistics() {
         let temp_dir = TempDir::new().unwrap();
-        let mut manager = AutosaveManager::new(temp_dir.path().to_path_buf(), "test_project".to_string());
-        
+        let mut manager =
+            AutosaveManager::new(temp_dir.path().to_path_buf(), "test_project".to_string());
+
         let project = Project::new("Test Project".to_string());
-        manager.create_autosave(&project, "Test 1".to_string()).unwrap();
-        manager.create_autosave(&project, "Test 2".to_string()).unwrap();
-        
+        manager
+            .create_autosave(&project, "Test 1".to_string())
+            .unwrap();
+        manager
+            .create_autosave(&project, "Test 2".to_string())
+            .unwrap();
+
         let stats = manager.get_autosave_statistics();
         assert_eq!(stats.total_autosaves, 2);
         assert!(stats.newest_autosave.is_some());
@@ -354,11 +382,14 @@ mod tests {
     #[test]
     fn test_clear_all_autosaves() {
         let temp_dir = TempDir::new().unwrap();
-        let mut manager = AutosaveManager::new(temp_dir.path().to_path_buf(), "test_project".to_string());
-        
+        let mut manager =
+            AutosaveManager::new(temp_dir.path().to_path_buf(), "test_project".to_string());
+
         let project = Project::new("Test Project".to_string());
-        manager.create_autosave(&project, "Test".to_string()).unwrap();
-        
+        manager
+            .create_autosave(&project, "Test".to_string())
+            .unwrap();
+
         manager.clear_all_autosaves().unwrap();
         assert_eq!(manager.get_autosave_count(), 0);
     }

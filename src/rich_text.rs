@@ -43,7 +43,7 @@ impl Default for TextFormat {
         style.insert(TextStyle::Underline, false);
         style.insert(TextStyle::Strikethrough, false);
         style.insert(TextStyle::Code, false);
-        
+
         Self {
             style,
             alignment: TextAlignment::Left,
@@ -74,8 +74,9 @@ impl TextFormat {
     }
 
     pub fn clear_styles(&mut self) {
-        for key in self.style.keys() {
-            self.style.insert(*key, false);
+        let keys: Vec<TextStyle> = self.style.keys().cloned().collect();
+        for key in keys {
+            self.style.insert(key, false);
         }
     }
 
@@ -233,9 +234,18 @@ impl RichTextDocument {
         for segment in &self.segments {
             if pos <= segment.text.len() {
                 let (before, after) = segment.text.split_at(pos);
-                new_segments.push(RichTextSegment::with_format(before.to_string(), segment.format.clone()));
-                new_segments.push(RichTextSegment::with_format(text.clone(), segment.format.clone()));
-                new_segments.push(RichTextSegment::with_format(after.to_string(), segment.format.clone()));
+                new_segments.push(RichTextSegment::with_format(
+                    before.to_string(),
+                    segment.format.clone(),
+                ));
+                new_segments.push(RichTextSegment::with_format(
+                    text.clone(),
+                    segment.format.clone(),
+                ));
+                new_segments.push(RichTextSegment::with_format(
+                    after.to_string(),
+                    segment.format.clone(),
+                ));
                 inserted = true;
             } else {
                 pos -= segment.text.len();
@@ -265,11 +275,17 @@ impl RichTextDocument {
                 // Segment is partially or fully within the deletion range
                 if segment_start < start {
                     let keep = &segment.text[..start - segment_start];
-                    new_segments.push(RichTextSegment::with_format(keep.to_string(), segment.format.clone()));
+                    new_segments.push(RichTextSegment::with_format(
+                        keep.to_string(),
+                        segment.format.clone(),
+                    ));
                 }
                 if segment_end > end {
                     let keep = &segment.text[end - segment_start..];
-                    new_segments.push(RichTextSegment::with_format(keep.to_string(), segment.format.clone()));
+                    new_segments.push(RichTextSegment::with_format(
+                        keep.to_string(),
+                        segment.format.clone(),
+                    ));
                 }
             }
 
@@ -318,7 +334,7 @@ impl RichTextDocument {
 
     pub fn to_html(&self) -> String {
         let mut html = String::new();
-        
+
         for segment in &self.segments {
             html.push_str(&segment.format.to_html());
             html.push_str(&html_escape::encode_text(&segment.text));
@@ -330,7 +346,7 @@ impl RichTextDocument {
 
     pub fn to_markdown(&self) -> String {
         let mut md = String::new();
-        
+
         for segment in &self.segments {
             md.push_str(&segment.format.to_markdown());
             md.push_str(&segment.text);
@@ -371,7 +387,7 @@ impl RichTextDocument {
 
     pub fn replace(&mut self, query: &str, replacement: &str, case_sensitive: bool) -> usize {
         let text = self.get_plain_text();
-        
+
         let search_text = if case_sensitive {
             text.clone()
         } else {

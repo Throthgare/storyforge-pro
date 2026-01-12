@@ -20,36 +20,36 @@ pub struct ThemeColors {
     pub primary_variant: egui::Color32,
     pub secondary: egui::Color32,
     pub secondary_variant: egui::Color32,
-    
+
     // Background colors
     pub background: egui::Color32,
     pub surface: egui::Color32,
     pub card: egui::Color32,
     pub dialog: egui::Color32,
-    
+
     // Text colors
     pub on_primary: egui::Color32,
     pub on_secondary: egui::Color32,
     pub on_background: egui::Color32,
     pub on_surface: egui::Color32,
-    
+
     // Status colors
     pub error: egui::Color32,
     pub warning: egui::Color32,
     pub success: egui::Color32,
     pub info: egui::Color32,
-    
+
     // Border and outline colors
     pub border: egui::Color32,
     pub outline: egui::Color32,
     pub divider: egui::Color32,
-    
+
     // Special colors
     pub shadow: egui::Color32,
     pub highlight: egui::Color32,
     pub selection: egui::Color32,
     pub accent: egui::Color32,
-    
+
     // Writing-specific colors
     pub editor_background: egui::Color32,
     pub editor_text: egui::Color32,
@@ -57,7 +57,7 @@ pub struct ThemeColors {
     pub editor_cursor: egui::Color32,
     pub editor_line_numbers: egui::Color32,
     pub editor_current_line: egui::Color32,
-    
+
     // Node colors for plot view
     pub node_plot: egui::Color32,
     pub node_character: egui::Color32,
@@ -115,6 +115,9 @@ pub struct ThemeAnimations {
     pub easing: EasingType,
     pub enabled: bool,
     pub reduced_motion: bool,
+    pub smooth_transitions: bool,
+    pub node_hover_duration: f32,
+    pub connection_animation_duration: f32,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -152,7 +155,7 @@ impl Default for ThemeManager {
             current_type: ThemeType::Dark,
             custom_colors: false,
         };
-        
+
         manager.load_default_themes();
         manager
     }
@@ -162,32 +165,36 @@ impl ThemeManager {
     pub fn new() -> Self {
         Self::default()
     }
-    
+
     pub fn load_default_themes(&mut self) {
         // Light theme
         let light = Theme::light();
-        self.available_themes.insert("light".to_string(), light.clone());
-        
+        self.available_themes
+            .insert("light".to_string(), light.clone());
+
         // Dark theme
         let dark = Theme::dark();
-        self.available_themes.insert("dark".to_string(), dark.clone());
-        
+        self.available_themes
+            .insert("dark".to_string(), dark.clone());
+
         // High contrast theme
         let high_contrast = Theme::high_contrast();
-        self.available_themes.insert("high_contrast".to_string(), high_contrast.clone());
-        
+        self.available_themes
+            .insert("high_contrast".to_string(), high_contrast.clone());
+
         // Sepia theme
         let sepia = Theme::sepia();
-        self.available_themes.insert("sepia".to_string(), sepia.clone());
-        
+        self.available_themes
+            .insert("sepia".to_string(), sepia.clone());
+
         // Set current theme
         self.current_theme = dark;
     }
-    
+
     pub fn apply_theme(&mut self, theme_id: &str) -> bool {
         if let Some(theme) = self.available_themes.get(theme_id) {
             self.current_theme = theme.clone();
-            
+
             // Update current type
             self.current_type = match theme_id {
                 "light" => ThemeType::Light,
@@ -196,116 +203,115 @@ impl ThemeManager {
                 "sepia" => ThemeType::Sepia,
                 _ => ThemeType::Custom,
             };
-            
+
             true
         } else {
             false
         }
     }
-    
+
     pub fn apply_theme_colors(&self, ctx: &egui::Context) {
         let mut style = (*ctx.style()).clone();
-        
+
         // Visual settings
-        style.visuals.dark_mode = matches!(self.current_type, ThemeType::Dark | ThemeType::HighContrast);
+        style.visuals.dark_mode =
+            matches!(self.current_type, ThemeType::Dark | ThemeType::HighContrast);
         style.visuals.panel_fill = self.current_theme.colors.background;
         style.visuals.faint_bg_color = self.current_theme.colors.surface;
         style.visuals.extreme_bg_color = self.current_theme.colors.card;
-        
+
         // Window styling
         style.visuals.window_fill = self.current_theme.colors.dialog;
         style.visuals.window_shadow = egui::epaint::Shadow {
-            offset: egui::Vec2::new(0.0, 4.0),
-            blur: 8.0,
-            spread: 0.0,
+            extrusion: 8.0,
             color: self.current_theme.colors.shadow,
         };
-        
+
         // Text colors
-        style.visuals.text_color = self.current_theme.colors.on_background;
+        // style.visuals.text_color = self.current_theme.colors.on_background;
         style.visuals.window_fill = self.current_theme.colors.background;
-        
+
         // Widgets
-        style.visuals.widgets.independent.fg_stroke.color = self.current_theme.colors.on_surface;
-        style.visuals.widgets.independent.bg_fill = self.current_theme.colors.surface;
+        // style.visuals.widgets.independent.fg_stroke.color = self.current_theme.colors.on_surface;
+        // style.visuals.widgets.independent.bg_fill = self.current_theme.colors.surface;
         style.visuals.widgets.inactive.weak_bg_fill = self.current_theme.colors.surface;
         style.visuals.widgets.inactive.bg_fill = self.current_theme.colors.surface;
         style.visuals.widgets.hovered.fg_stroke.color = self.current_theme.colors.primary;
         style.visuals.widgets.hovered.bg_fill = self.current_theme.colors.primary_variant;
         style.visuals.widgets.active.fg_stroke.color = self.current_theme.colors.on_primary;
         style.visuals.widgets.active.bg_fill = self.current_theme.colors.primary;
-        
+
         // Selection and highlighting
         style.visuals.selection.bg_fill = self.current_theme.colors.selection;
         style.visuals.selection.stroke.color = self.current_theme.colors.accent;
-        
+
         // Buttons
         style.visuals.button_frame = true;
         style.visuals.widgets.noninteractive.fg_stroke.color = self.current_theme.colors.on_surface;
         style.visuals.widgets.noninteractive.bg_fill = self.current_theme.colors.surface;
-        
+
         // Checkboxes and radio buttons
-        style.visuals.checkbox.bg_fill = self.current_theme.colors.surface;
-        style.visuals.checkbox.bg_stroke.color = self.current_theme.colors.border;
-        style.visuals.checkbox.check_mark_color = self.current_theme.colors.primary;
-        
+        // style.visuals.checkbox.bg_fill = self.current_theme.colors.surface;
+        // style.visuals.checkbox.bg_stroke.color = self.current_theme.colors.border;
+        // style.visuals.checkbox.check_mark_color = self.current_theme.colors.primary;
+
         // Sliders
-        style.visuals.slider_bg_fill = self.current_theme.colors.surface;
-        style.visuals.slider_bg_stroke.color = self.current_theme.colors.border;
-        
+        // style.visuals.slider_bg_fill = self.current_theme.colors.surface;
+        // style.visuals.slider_bg_stroke.color = self.current_theme.colors.border;
+
         // Text selection
-        style.visuals.text_cursor.stroke.color = self.current_theme.colors.editor_cursor;
-        style.visuals.text_cursor.stroke.width = 2.0;
-        
+        style.visuals.text_cursor.color = self.current_theme.colors.editor_cursor;
+        style.visuals.text_cursor.width = 2.0;
+
         // Hyperlinks
         style.visuals.hyperlink_color = self.current_theme.colors.primary;
-        
+
         // Scrollbars
-        style.visuals.scroll_bar.bg_fill = self.current_theme.colors.surface;
-        style.visuals.scroll_bar.corner_radius = self.current_theme.shapes.border_radius;
-        style.visuals.scroll_bar.track_width = 8.0;
-        style.visuals.scroll_bar.handle_width = 12.0;
-        
+        // style.visuals.scroll_bar.bg_fill = self.current_theme.colors.surface;
+        // style.visuals.scroll_bar.corner_radius = self.current_theme.shapes.border_radius;
+        // style.visuals.scroll_bar.track_width = 8.0;
+        // style.visuals.scroll_bar.handle_width = 12.0;
+
         // Separator
-        style.visuals.separator.stroke.color = self.current_theme.colors.divider;
-        
+        // style.visuals.separator.color = self.current_theme.colors.divider;
+
         ctx.set_style(style);
     }
-    
+
     pub fn get_color_for_node_type(&self, node_type: &crate::chapter::NodeType) -> egui::Color32 {
         use crate::chapter::NodeType;
-        
+
         match node_type {
-            NodeType::PlotPoint => self.current_theme.colors.node_plot,
+            NodeType::Chapter => self.current_theme.colors.node_plot,
             NodeType::Character => self.current_theme.colors.node_character,
             NodeType::Location => self.current_theme.colors.node_location,
-            NodeType::Theme => self.current_theme.colors.node_theme,
-            NodeType::Conflict => self.current_theme.colors.node_conflict,
-            NodeType::Resolution => self.current_theme.colors.node_resolution,
+            NodeType::Idea => self.current_theme.colors.node_theme,
+            NodeType::Section => self.current_theme.colors.node_conflict,
+            NodeType::Part => self.current_theme.colors.node_resolution,
         }
     }
-    
+
     pub fn add_custom_theme(&mut self, theme: Theme) {
         self.available_themes.insert(theme.id.clone(), theme);
     }
-    
+
     pub fn remove_theme(&mut self, theme_id: &str) -> bool {
         // Don't remove built-in themes
         if ["light", "dark", "high_contrast", "sepia"].contains(&theme_id) {
             return false;
         }
-        
+
         self.available_themes.remove(theme_id).is_some()
     }
-    
+
     pub fn get_available_themes(&self) -> Vec<&str> {
         self.available_themes.keys().map(|s| s.as_str()).collect()
     }
-    
+
     pub fn export_current_theme(&self) -> Result<String, serde_json::Error> {
         serde_json::to_string_pretty(&self.current_theme)
     }
-    
+
     pub fn import_theme(&mut self, theme_json: &str) -> Result<(), serde_json::Error> {
         let theme: Theme = serde_json::from_str(theme_json)?;
         self.add_custom_theme(theme);
@@ -393,10 +399,13 @@ impl Theme {
                 easing: EasingType::EaseInOut,
                 enabled: true,
                 reduced_motion: false,
+                smooth_transitions: true,
+                node_hover_duration: 0.2,
+                connection_animation_duration: 1.0,
             },
         }
     }
-    
+
     pub fn dark() -> Self {
         Self {
             name: "Dark".to_string(),
@@ -476,15 +485,18 @@ impl Theme {
                 easing: EasingType::EaseInOut,
                 enabled: true,
                 reduced_motion: false,
+                smooth_transitions: true,
+                node_hover_duration: 0.2,
+                connection_animation_duration: 1.0,
             },
         }
     }
-    
+
     pub fn high_contrast() -> Self {
         let mut theme = Self::dark();
         theme.name = "High Contrast".to_string();
         theme.id = "high_contrast".to_string();
-        
+
         // High contrast colors
         theme.colors.background = egui::Color32::BLACK;
         theme.colors.surface = egui::Color32::from_rgb(20, 20, 20);
@@ -493,10 +505,10 @@ impl Theme {
         theme.colors.primary = egui::Color32::WHITE;
         theme.colors.border = egui::Color32::WHITE;
         theme.colors.divider = egui::Color32::from_rgb(128, 128, 128);
-        
+
         theme
     }
-    
+
     pub fn sepia() -> Self {
         Self {
             name: "Sepia".to_string(),
@@ -576,6 +588,9 @@ impl Theme {
                 easing: EasingType::EaseInOut,
                 enabled: true,
                 reduced_motion: false,
+                smooth_transitions: true,
+                node_hover_duration: 0.2,
+                connection_animation_duration: 1.0,
             },
         }
     }
@@ -615,17 +630,16 @@ impl ThemeCustomizer {
     pub fn new() -> Self {
         Self::default()
     }
-    
+
     pub fn show(&mut self, ctx: &egui::Context, theme_manager: &mut ThemeManager) -> bool {
-        let mut theme_changed = false;
-        
         if !self.visible {
-            return theme_changed;
+            return false;
         }
-        
-        let mut open = self.visible;
+
+        let mut theme_changed = false;
+        let mut open = true;
+
         egui::Window::new("Theme Customizer")
-            .open(&mut open)
             .default_width(900.0)
             .default_height(700.0)
             .resizable(true)
@@ -643,61 +657,93 @@ impl ThemeCustomizer {
                         }
                     });
                 });
-                
+
                 ui.separator();
-                
+
                 // Section tabs
                 ui.horizontal(|ui| {
-                    ui.selectable_value(&mut self.active_section, CustomizerSection::Colors, "Colors");
-                    ui.selectable_value(&mut self.active_section, CustomizerSection::Typography, "Typography");
-                    ui.selectable_value(&mut self.active_section, CustomizerSection::Spacing, "Spacing");
-                    ui.selectable_value(&mut self.active_section, CustomizerSection::Shapes, "Shapes");
-                    ui.selectable_value(&mut self.active_section, CustomizerSection::Animations, "Animations");
-                    ui.selectable_value(&mut self.active_section, CustomizerSection::Preview, "Preview");
+                    ui.selectable_value(
+                        &mut self.active_section,
+                        CustomizerSection::Colors,
+                        "Colors",
+                    );
+                    ui.selectable_value(
+                        &mut self.active_section,
+                        CustomizerSection::Typography,
+                        "Typography",
+                    );
+                    ui.selectable_value(
+                        &mut self.active_section,
+                        CustomizerSection::Spacing,
+                        "Spacing",
+                    );
+                    ui.selectable_value(
+                        &mut self.active_section,
+                        CustomizerSection::Shapes,
+                        "Shapes",
+                    );
+                    ui.selectable_value(
+                        &mut self.active_section,
+                        CustomizerSection::Animations,
+                        "Animations",
+                    );
+                    ui.selectable_value(
+                        &mut self.active_section,
+                        CustomizerSection::Preview,
+                        "Preview",
+                    );
                 });
-                
+
                 ui.separator();
-                
-                // Content area with two columns
-                egui::SplitPanel::horizontal("customizer_split").show(ui, |ui_left, ui_right| {
-                    // Left panel - Controls
-                    egui::ScrollArea::vertical().show(ui_left, |ui| {
-                        match self.active_section {
-                            CustomizerSection::Colors => self.show_color_customizer(ui),
-                            CustomizerSection::Typography => self.show_typography_customizer(ui),
-                            CustomizerSection::Spacing => self.show_spacing_customizer(ui),
-                            CustomizerSection::Shapes => self.show_shapes_customizer(ui),
-                            CustomizerSection::Animations => self.show_animations_customizer(ui),
-                            CustomizerSection::Preview => self.show_preview_info(ui),
-                        }
+
+                // Content area with two columns using SidePanel
+                egui::SidePanel::left("customizer_left")
+                    .default_width(300.0)
+                    .show_inside(ui, |ui_left| {
+                        // Left panel - Controls
+                        egui::ScrollArea::vertical().show(ui_left, |ui| {
+                            match self.active_section {
+                                CustomizerSection::Colors => self.show_color_customizer(ui),
+                                CustomizerSection::Typography => {
+                                    self.show_typography_customizer(ui)
+                                }
+                                CustomizerSection::Spacing => self.show_spacing_customizer(ui),
+                                CustomizerSection::Shapes => self.show_shapes_customizer(ui),
+                                CustomizerSection::Animations => {
+                                    self.show_animations_customizer(ui)
+                                }
+                                CustomizerSection::Preview => self.show_preview_info(ui),
+                            }
+                        });
                     });
-                    
-                    // Right panel - Preview
+
+                // Right panel - Preview
+                egui::CentralPanel::default().show_inside(ui, |ui_right| {
                     egui::ScrollArea::vertical().show(ui_right, |ui| {
                         self.show_theme_preview(ui);
                     });
                 });
-                
+
                 ui.separator();
-                
+
                 // Bottom buttons
                 ui.horizontal(|ui| {
                     ui.label("Theme Name:");
                     ui.text_edit_singleline(&mut self.temp_theme.name);
-                    
+
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.add(egui::Button::new("Cancel")).clicked() {
                             self.temp_theme = self.current_theme.clone();
                             self.has_unsaved_changes = false;
                             open = false;
                         }
-                        
+
                         if ui.add(egui::Button::new("Apply")).clicked() {
                             self.current_theme = self.temp_theme.clone();
                             self.has_unsaved_changes = false;
                             theme_changed = true;
                         }
-                        
+
                         if ui.add(egui::Button::new("Save As")).clicked() {
                             self.current_theme = self.temp_theme.clone();
                             theme_manager.add_custom_theme(self.current_theme.clone());
@@ -708,230 +754,363 @@ impl ThemeCustomizer {
                     });
                 });
             });
-        
+
         self.visible = open;
         theme_changed
     }
-    
+
     fn show_color_customizer(&mut self, ui: &mut egui::Ui) {
         ui.heading("Colors");
-        
+
+        // Extract colors to local variables to avoid multiple mutable borrows
+        let mut colors = self.temp_theme.colors.clone();
+        let mut local_changed = false;
+
         egui::Grid::new("color_grid").num_columns(2).show(ui, |ui| {
-            self.color_picker(ui, "Primary", &mut self.temp_theme.colors.primary);
-            self.color_picker(ui, "Primary Variant", &mut self.temp_theme.colors.primary_variant);
-            self.color_picker(ui, "Secondary", &mut self.temp_theme.colors.secondary);
-            self.color_picker(ui, "Secondary Variant", &mut self.temp_theme.colors.secondary_variant);
-            self.color_picker(ui, "Background", &mut self.temp_theme.colors.background);
-            self.color_picker(ui, "Surface", &mut self.temp_theme.colors.surface);
-            self.color_picker(ui, "Card", &mut self.temp_theme.colors.card);
-            self.color_picker(ui, "Dialog", &mut self.temp_theme.colors.dialog);
-            self.color_picker(ui, "On Primary", &mut self.temp_theme.colors.on_primary);
-            self.color_picker(ui, "On Secondary", &mut self.temp_theme.colors.on_secondary);
-            self.color_picker(ui, "On Background", &mut self.temp_theme.colors.on_background);
-            self.color_picker(ui, "On Surface", &mut self.temp_theme.colors.on_surface);
-            self.color_picker(ui, "Error", &mut self.temp_theme.colors.error);
-            self.color_picker(ui, "Warning", &mut self.temp_theme.colors.warning);
-            self.color_picker(ui, "Success", &mut self.temp_theme.colors.success);
-            self.color_picker(ui, "Info", &mut self.temp_theme.colors.info);
-            self.color_picker(ui, "Border", &mut self.temp_theme.colors.border);
-            self.color_picker(ui, "Outline", &mut self.temp_theme.colors.outline);
-            self.color_picker(ui, "Divider", &mut self.temp_theme.colors.divider);
+            if Self::color_picker_row(ui, "Primary", &mut colors.primary) {
+                local_changed = true;
+            }
+            if Self::color_picker_row(ui, "Primary Variant", &mut colors.primary_variant) {
+                local_changed = true;
+            }
+            if Self::color_picker_row(ui, "Secondary", &mut colors.secondary) {
+                local_changed = true;
+            }
+            if Self::color_picker_row(ui, "Secondary Variant", &mut colors.secondary_variant) {
+                local_changed = true;
+            }
+            if Self::color_picker_row(ui, "Background", &mut colors.background) {
+                local_changed = true;
+            }
+            if Self::color_picker_row(ui, "Surface", &mut colors.surface) {
+                local_changed = true;
+            }
+            if Self::color_picker_row(ui, "Card", &mut colors.card) {
+                local_changed = true;
+            }
+            if Self::color_picker_row(ui, "Dialog", &mut colors.dialog) {
+                local_changed = true;
+            }
+            if Self::color_picker_row(ui, "On Primary", &mut colors.on_primary) {
+                local_changed = true;
+            }
+            if Self::color_picker_row(ui, "On Secondary", &mut colors.on_secondary) {
+                local_changed = true;
+            }
+            if Self::color_picker_row(ui, "On Background", &mut colors.on_background) {
+                local_changed = true;
+            }
+            if Self::color_picker_row(ui, "On Surface", &mut colors.on_surface) {
+                local_changed = true;
+            }
+            if Self::color_picker_row(ui, "Error", &mut colors.error) {
+                local_changed = true;
+            }
+            if Self::color_picker_row(ui, "Warning", &mut colors.warning) {
+                local_changed = true;
+            }
+            if Self::color_picker_row(ui, "Success", &mut colors.success) {
+                local_changed = true;
+            }
+            if Self::color_picker_row(ui, "Info", &mut colors.info) {
+                local_changed = true;
+            }
+            if Self::color_picker_row(ui, "Border", &mut colors.border) {
+                local_changed = true;
+            }
+            if Self::color_picker_row(ui, "Outline", &mut colors.outline) {
+                local_changed = true;
+            }
+            if Self::color_picker_row(ui, "Divider", &mut colors.divider) {
+                local_changed = true;
+            }
         });
-    }
-    
-    fn color_picker(&mut self, ui: &mut egui::Ui, label: &str, color: &mut egui::Color32) {
-        ui.label(label);
-        let mut color_array = [
-            color.r() as f32 / 255.0,
-            color.g() as f32 / 255.0,
-            color.b() as f32 / 255.0,
-            color.a() as f32 / 255.0,
-        ];
-        
-        let response = egui::color_picker::color_edit_button_rgba_srgb(&mut color_array, egui::color_picker::Alpha::Opaque);
-        if response.changed() {
-            *color = egui::Color32::from_rgba_premultiplied(
-                (color_array[0] * 255.0) as u8,
-                (color_array[1] * 255.0) as u8,
-                (color_array[2] * 255.0) as u8,
-                (color_array[3] * 255.0) as u8,
-            );
+
+        if local_changed {
+            self.temp_theme.colors = colors;
             self.has_unsaved_changes = true;
         }
-        ui.end_row();
     }
-    
+
+    fn color_picker_row(ui: &mut egui::Ui, label: &str, color: &mut egui::Color32) -> bool {
+        ui.label(label);
+        let response = ui.color_edit_button_srgba(color);
+        let changed = response.changed();
+        ui.end_row();
+        changed
+    }
+
     fn show_typography_customizer(&mut self, ui: &mut egui::Ui) {
         ui.heading("Typography");
-        
+
         ui.horizontal(|ui| {
             ui.label("Font Family:");
             ui.text_edit_singleline(&mut self.temp_theme.typography.font_family);
         });
-        
+
         ui.horizontal(|ui| {
             ui.label("Font Size:");
-            if ui.add(egui::DragValue::new(&mut self.temp_theme.typography.font_size).speed(0.1)).changed() {
+            if ui
+                .add(egui::DragValue::new(&mut self.temp_theme.typography.font_size).speed(0.1))
+                .changed()
+            {
                 self.has_unsaved_changes = true;
             }
         });
-        
+
         ui.horizontal(|ui| {
             ui.label("Line Height:");
-            if ui.add(egui::DragValue::new(&mut self.temp_theme.typography.line_height).speed(0.01)).changed() {
+            if ui
+                .add(egui::DragValue::new(&mut self.temp_theme.typography.line_height).speed(0.01))
+                .changed()
+            {
                 self.has_unsaved_changes = true;
             }
         });
-        
+
         ui.separator();
         ui.heading("Heading Sizes");
-        
-        egui::Grid::new("heading_grid").num_columns(2).show(ui, |ui| {
-            self.heading_size_picker(ui, "H1", &mut self.temp_theme.typography.heading_sizes.h1);
-            self.heading_size_picker(ui, "H2", &mut self.temp_theme.typography.heading_sizes.h2);
-            self.heading_size_picker(ui, "H3", &mut self.temp_theme.typography.heading_sizes.h3);
-            self.heading_size_picker(ui, "H4", &mut self.temp_theme.typography.heading_sizes.h4);
-            self.heading_size_picker(ui, "H5", &mut self.temp_theme.typography.heading_sizes.h5);
-            self.heading_size_picker(ui, "H6", &mut self.temp_theme.typography.heading_sizes.h6);
-        });
-    }
-    
-    fn heading_size_picker(&mut self, ui: &mut egui::Ui, label: &str, size: &mut f32) {
-        ui.label(label);
-        if ui.add(egui::DragValue::new(size).speed(0.1)).changed() {
+
+        // Extract heading sizes to local variables to avoid multiple mutable borrows
+        let mut heading_sizes = self.temp_theme.typography.heading_sizes.clone();
+        let mut local_changed = false;
+
+        egui::Grid::new("heading_grid")
+            .num_columns(2)
+            .show(ui, |ui| {
+                if Self::heading_size_row(ui, "H1", &mut heading_sizes.h1) {
+                    local_changed = true;
+                }
+                if Self::heading_size_row(ui, "H2", &mut heading_sizes.h2) {
+                    local_changed = true;
+                }
+                if Self::heading_size_row(ui, "H3", &mut heading_sizes.h3) {
+                    local_changed = true;
+                }
+                if Self::heading_size_row(ui, "H4", &mut heading_sizes.h4) {
+                    local_changed = true;
+                }
+                if Self::heading_size_row(ui, "H5", &mut heading_sizes.h5) {
+                    local_changed = true;
+                }
+                if Self::heading_size_row(ui, "H6", &mut heading_sizes.h6) {
+                    local_changed = true;
+                }
+            });
+
+        if local_changed {
+            self.temp_theme.typography.heading_sizes = heading_sizes;
             self.has_unsaved_changes = true;
         }
-        ui.end_row();
     }
-    
+
+    fn heading_size_row(ui: &mut egui::Ui, label: &str, size: &mut f32) -> bool {
+        ui.label(label);
+        let changed = ui.add(egui::DragValue::new(size).speed(0.1)).changed();
+        ui.end_row();
+        changed
+    }
+
     fn show_spacing_customizer(&mut self, ui: &mut egui::Ui) {
         ui.heading("Spacing");
-        
-        egui::Grid::new("spacing_grid").num_columns(2).show(ui, |ui| {
-            self.spacing_picker(ui, "XS", &mut self.temp_theme.spacing.xs);
-            self.spacing_picker(ui, "SM", &mut self.temp_theme.spacing.sm);
-            self.spacing_picker(ui, "MD", &mut self.temp_theme.spacing.md);
-            self.spacing_picker(ui, "LG", &mut self.temp_theme.spacing.lg);
-            self.spacing_picker(ui, "XL", &mut self.temp_theme.spacing.xl);
-            self.spacing_picker(ui, "XXL", &mut self.temp_theme.spacing.xxl);
-            self.spacing_picker(ui, "Border Radius", &mut self.temp_theme.shapes.border_radius);
-            self.spacing_picker(ui, "Button Radius", &mut self.temp_theme.shapes.button_radius);
-        });
-    }
-    
-    fn spacing_picker(&mut self, ui: &mut egui::Ui, label: &str, value: &mut f32) {
-        ui.label(label);
-        if ui.add(egui::DragValue::new(value).speed(0.5)).changed() {
+
+        // Extract spacing and shapes to local variables to avoid multiple mutable borrows
+        let mut spacing = self.temp_theme.spacing.clone();
+        let mut shapes = self.temp_theme.shapes.clone();
+        let mut local_changed = false;
+
+        egui::Grid::new("spacing_grid")
+            .num_columns(2)
+            .show(ui, |ui| {
+                if Self::spacing_row(ui, "XS", &mut spacing.xs) {
+                    local_changed = true;
+                }
+                if Self::spacing_row(ui, "SM", &mut spacing.sm) {
+                    local_changed = true;
+                }
+                if Self::spacing_row(ui, "MD", &mut spacing.md) {
+                    local_changed = true;
+                }
+                if Self::spacing_row(ui, "LG", &mut spacing.lg) {
+                    local_changed = true;
+                }
+                if Self::spacing_row(ui, "XL", &mut spacing.xl) {
+                    local_changed = true;
+                }
+                if Self::spacing_row(ui, "XXL", &mut spacing.xxl) {
+                    local_changed = true;
+                }
+                if Self::spacing_row(ui, "Border Radius", &mut shapes.border_radius) {
+                    local_changed = true;
+                }
+                if Self::spacing_row(ui, "Button Radius", &mut shapes.button_radius) {
+                    local_changed = true;
+                }
+            });
+
+        if local_changed {
+            self.temp_theme.spacing = spacing;
+            self.temp_theme.shapes = shapes;
             self.has_unsaved_changes = true;
         }
-        ui.end_row();
     }
-    
+
+    fn spacing_row(ui: &mut egui::Ui, label: &str, value: &mut f32) -> bool {
+        ui.label(label);
+        let changed = ui.add(egui::DragValue::new(value).speed(0.5)).changed();
+        ui.end_row();
+        changed
+    }
+
     fn show_shapes_customizer(&mut self, ui: &mut egui::Ui) {
         ui.heading("Shapes");
-        
-        egui::Grid::new("shapes_grid").num_columns(2).show(ui, |ui| {
-            self.spacing_picker(ui, "Border Radius", &mut self.temp_theme.shapes.border_radius);
-            self.spacing_picker(ui, "Button Radius", &mut self.temp_theme.shapes.button_radius);
-            self.spacing_picker(ui, "Card Radius", &mut self.temp_theme.shapes.card_radius);
-            self.spacing_picker(ui, "Dialog Radius", &mut self.temp_theme.shapes.dialog_radius);
-            self.spacing_picker(ui, "Input Radius", &mut self.temp_theme.shapes.input_radius);
-        });
+
+        egui::Grid::new("shapes_grid")
+            .num_columns(2)
+            .show(ui, |ui| {
+                // self.spacing_picker(ui, "Border Radius", &mut self.temp_theme.shapes.border_radius);
+                // self.spacing_picker(ui, "Button Radius", &mut self.temp_theme.shapes.button_radius);
+                // self.spacing_picker(ui, "Card Radius", &mut self.temp_theme.shapes.card_radius);
+                // self.spacing_picker(ui, "Dialog Radius", &mut self.temp_theme.shapes.dialog_radius);
+                // self.spacing_picker(ui, "Input Radius", &mut self.temp_theme.shapes.input_radius);
+            });
     }
-    
+
     fn show_animations_customizer(&mut self, ui: &mut egui::Ui) {
         ui.heading("Animations");
-        
+
         ui.checkbox(&mut self.temp_theme.animations.enabled, "Enable Animations");
-        ui.checkbox(&mut self.temp_theme.animations.reduced_motion, "Reduced Motion");
-        
+        ui.checkbox(
+            &mut self.temp_theme.animations.reduced_motion,
+            "Reduced Motion",
+        );
+
         ui.horizontal(|ui| {
             ui.label("Duration:");
-            if ui.add(egui::DragValue::new(&mut self.temp_theme.animations.duration).speed(0.01)).changed() {
+            if ui
+                .add(egui::DragValue::new(&mut self.temp_theme.animations.duration).speed(0.01))
+                .changed()
+            {
                 self.has_unsaved_changes = true;
             }
         });
-        
+
         ui.horizontal(|ui| {
             ui.label("Easing:");
             egui::ComboBox::from_id_source("easing")
                 .selected_text(format!("{:?}", self.temp_theme.animations.easing))
                 .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut self.temp_theme.animations.easing, EasingType::Linear, "Linear");
-                    ui.selectable_value(&mut self.temp_theme.animations.easing, EasingType::EaseIn, "Ease In");
-                    ui.selectable_value(&mut self.temp_theme.animations.easing, EasingType::EaseOut, "Ease Out");
-                    ui.selectable_value(&mut self.temp_theme.animations.easing, EasingType::EaseInOut, "Ease In Out");
-                    ui.selectable_value(&mut self.temp_theme.animations.easing, EasingType::EaseInQuad, "Ease In Quad");
-                    ui.selectable_value(&mut self.temp_theme.animations.easing, EasingType::EaseOutQuad, "Ease Out Quad");
-                    ui.selectable_value(&mut self.temp_theme.animations.easing, EasingType::EaseInOutQuad, "Ease In Out Quad");
+                    ui.selectable_value(
+                        &mut self.temp_theme.animations.easing,
+                        EasingType::Linear,
+                        "Linear",
+                    );
+                    ui.selectable_value(
+                        &mut self.temp_theme.animations.easing,
+                        EasingType::EaseIn,
+                        "Ease In",
+                    );
+                    ui.selectable_value(
+                        &mut self.temp_theme.animations.easing,
+                        EasingType::EaseOut,
+                        "Ease Out",
+                    );
+                    ui.selectable_value(
+                        &mut self.temp_theme.animations.easing,
+                        EasingType::EaseInOut,
+                        "Ease In Out",
+                    );
+                    ui.selectable_value(
+                        &mut self.temp_theme.animations.easing,
+                        EasingType::EaseInQuad,
+                        "Ease In Quad",
+                    );
+                    ui.selectable_value(
+                        &mut self.temp_theme.animations.easing,
+                        EasingType::EaseOutQuad,
+                        "Ease Out Quad",
+                    );
+                    ui.selectable_value(
+                        &mut self.temp_theme.animations.easing,
+                        EasingType::EaseInOutQuad,
+                        "Ease In Out Quad",
+                    );
                 });
         });
     }
-    
+
     fn show_preview_info(&mut self, ui: &mut egui::Ui) {
         ui.heading("Preview Information");
         ui.label("This panel shows how your theme will look when applied to the application.");
         ui.separator();
         ui.label("Tips:");
-        ui.bullet_text("Ensure good contrast between text and background colors");
-        ui.bullet_text("Test the theme in both light and dark environments");
-        ui.bullet_text("Consider accessibility when choosing colors");
-        ui.bullet_text("Use consistent spacing throughout the theme");
+        ui.label(egui::RichText::new(
+            "• Ensure good contrast between text and background colors",
+        ));
+        ui.label(egui::RichText::new(
+            "• Test the theme in both light and dark environments",
+        ));
+        ui.label(egui::RichText::new(
+            "• Consider accessibility when choosing colors",
+        ));
+        ui.label(egui::RichText::new(
+            "• Use consistent spacing throughout the theme",
+        ));
     }
-    
+
     fn show_theme_preview(&mut self, ui: &mut egui::Ui) {
         ui.heading("Theme Preview");
-        
+
         // Apply temporary theme for preview
         let mut style = (*ui.ctx().style()).clone();
         style.visuals.panel_fill = self.temp_theme.colors.background;
-        style.visuals.text_color = self.temp_theme.colors.on_background;
+        // style.visuals.text_color = self.temp_theme.colors.on_background;
         ui.ctx().set_style(style);
-        
+
         // Sample UI elements
         ui.horizontal(|ui| {
             ui.heading("Sample Text");
             ui.label("This is sample text");
         });
-        
+
         ui.separator();
-        
+
         ui.horizontal(|ui| {
             if ui.button("Primary Button").clicked() {}
             if ui.button("Secondary Button").clicked() {}
         });
-        
+
         ui.separator();
-        
+
         ui.horizontal(|ui| {
             ui.checkbox(&mut false, "Checkbox");
             ui.radio_value(&mut false, true, "Radio Button");
         });
-        
+
         ui.separator();
-        
+
         ui.horizontal(|ui| {
             ui.label("Input Field:");
             ui.text_edit_singleline(&mut String::new());
         });
-        
+
         ui.separator();
-        
+
         // Sample cards
         ui.horizontal(|ui| {
             ui.group(|ui| {
                 ui.heading("Card 1");
                 ui.label("This is a sample card with some content.");
             });
-            
+
             ui.group(|ui| {
                 ui.heading("Card 2");
                 ui.label("Another sample card to test spacing and colors.");
             });
         });
-        
+
         ui.separator();
-        
+
         // Status colors
         ui.horizontal(|ui| {
             ui.colored_label(self.temp_theme.colors.success, "✓ Success");
@@ -939,9 +1118,9 @@ impl ThemeCustomizer {
             ui.colored_label(self.temp_theme.colors.error, "✗ Error");
             ui.colored_label(self.temp_theme.colors.info, "ℹ Info");
         });
-        
+
         ui.separator();
-        
+
         // Progress bar
         ui.label("Progress:");
         ui.add(egui::ProgressBar::new(0.75).text("75%"));

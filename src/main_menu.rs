@@ -1,7 +1,6 @@
-use eframe::egui;
-use std::sync::{Arc, Mutex};
-use crate::project::Project;
 use crate::ViewState;
+use eframe::egui;
+use std::sync::Arc;
 
 #[derive(Clone, Debug)]
 pub struct MenuAction {
@@ -24,7 +23,7 @@ pub enum MenuActionType {
     ImportProject,
     CloseProject,
     Exit,
-    
+
     // Edit menu
     Undo,
     Redo,
@@ -38,7 +37,7 @@ pub enum MenuActionType {
     FindPrevious,
     GoToLine,
     GoToChapter,
-    
+
     // View menu
     PlotView,
     WritingView,
@@ -52,7 +51,7 @@ pub enum MenuActionType {
     ZoomOut,
     ZoomReset,
     FocusMode,
-    
+
     // Insert menu
     NewChapter,
     NewSection,
@@ -62,7 +61,7 @@ pub enum MenuActionType {
     InsertLink,
     InsertTable,
     InsertFootnote,
-    
+
     // Format menu
     Bold,
     Italic,
@@ -78,7 +77,7 @@ pub enum MenuActionType {
     AlignJustify,
     IncreaseIndent,
     DecreaseIndent,
-    
+
     // Tools menu
     SpellCheck,
     WordCount,
@@ -89,7 +88,7 @@ pub enum MenuActionType {
     Snapshots,
     Autosave,
     Preferences,
-    
+
     // Research menu
     AddCharacter,
     AddLocation,
@@ -98,14 +97,14 @@ pub enum MenuActionType {
     AddNote,
     LinkItems,
     SearchResearch,
-    
+
     // Window menu
     NewWindow,
     CloseWindow,
     Minimize,
     Maximize,
     BringAllToFront,
-    
+
     // Help menu
     UserGuide,
     KeyboardShortcuts,
@@ -139,10 +138,10 @@ impl MainMenu {
     pub fn new() -> Self {
         Self::default()
     }
-    
+
     pub fn show(&mut self, ui: &mut egui::Ui, current_view: ViewState) -> Vec<MenuAction> {
         let mut actions = Vec::new();
-        
+
         egui::menu::bar(ui, |ui| {
             // File menu
             ui.menu_button("File", |ui| {
@@ -153,7 +152,7 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 if ui.button("Open Project...").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::OpenProject,
@@ -161,9 +160,9 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 ui.separator();
-                
+
                 // Recent projects
                 if !self.recent_projects.is_empty() {
                     ui.menu_button("Open Recent", |ui| {
@@ -176,7 +175,7 @@ impl MainMenu {
                                 ui.close_menu();
                             }
                         }
-                        
+
                         if !self.recent_projects.is_empty() {
                             ui.separator();
                             if ui.button("Clear Recent").clicked() {
@@ -187,7 +186,7 @@ impl MainMenu {
                     });
                     ui.separator();
                 }
-                
+
                 if ui.button("Save Project").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::SaveProject,
@@ -195,7 +194,7 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 if ui.button("Save Project As...").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::SaveProjectAs,
@@ -203,9 +202,9 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 ui.separator();
-                
+
                 ui.menu_button("Export", |ui| {
                     if ui.button("Markdown (.md)").clicked() {
                         actions.push(MenuAction {
@@ -214,7 +213,7 @@ impl MainMenu {
                         });
                         ui.close_menu();
                     }
-                    
+
                     if ui.button("HTML (.html)").clicked() {
                         actions.push(MenuAction {
                             action_type: MenuActionType::ExportHTML,
@@ -222,7 +221,7 @@ impl MainMenu {
                         });
                         ui.close_menu();
                     }
-                    
+
                     if ui.button("PDF (.pdf)").clicked() {
                         actions.push(MenuAction {
                             action_type: MenuActionType::ExportPDF,
@@ -230,7 +229,7 @@ impl MainMenu {
                         });
                         ui.close_menu();
                     }
-                    
+
                     if ui.button("CSV (.csv)").clicked() {
                         actions.push(MenuAction {
                             action_type: MenuActionType::ExportCSV,
@@ -238,7 +237,7 @@ impl MainMenu {
                         });
                         ui.close_menu();
                     }
-                    
+
                     if ui.button("Word Document (.docx)").clicked() {
                         actions.push(MenuAction {
                             action_type: MenuActionType::ExportDocx,
@@ -247,9 +246,9 @@ impl MainMenu {
                         ui.close_menu();
                     }
                 });
-                
+
                 ui.separator();
-                
+
                 if ui.button("Import Project...").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::ImportProject,
@@ -257,9 +256,9 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 ui.separator();
-                
+
                 if ui.button("Close Project").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::CloseProject,
@@ -267,9 +266,9 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 ui.separator();
-                
+
                 if ui.add(egui::Button::new("Exit")).clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::Exit,
@@ -278,7 +277,7 @@ impl MainMenu {
                     ui.close_menu();
                 }
             });
-            
+
             // Edit menu
             ui.menu_button("Edit", |ui| {
                 if ui.button("Undo").clicked() {
@@ -288,7 +287,7 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 if ui.button("Redo").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::Redo,
@@ -296,9 +295,9 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 ui.separator();
-                
+
                 if ui.button("Cut").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::Cut,
@@ -306,7 +305,7 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 if ui.button("Copy").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::Copy,
@@ -314,7 +313,7 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 if ui.button("Paste").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::Paste,
@@ -322,7 +321,7 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 if ui.button("Select All").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::SelectAll,
@@ -330,9 +329,9 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 ui.separator();
-                
+
                 if ui.button("Find...").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::Find,
@@ -340,7 +339,7 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 if ui.button("Find and Replace...").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::FindAndReplace,
@@ -348,9 +347,9 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 ui.separator();
-                
+
                 if ui.button("Go to Line...").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::GoToLine,
@@ -358,7 +357,7 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 if ui.button("Go to Chapter...").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::GoToChapter,
@@ -367,13 +366,13 @@ impl MainMenu {
                     ui.close_menu();
                 }
             });
-            
+
             // View menu
             ui.menu_button("View", |ui| {
                 let plot_selected = current_view == ViewState::Plot;
                 let writing_selected = current_view == ViewState::Writing;
                 let research_selected = current_view == ViewState::Research;
-                
+
                 if ui.selectable_label(plot_selected, "Plot View").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::PlotView,
@@ -381,25 +380,31 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
-                if ui.selectable_label(writing_selected, "Writing View").clicked() {
+
+                if ui
+                    .selectable_label(writing_selected, "Writing View")
+                    .clicked()
+                {
                     actions.push(MenuAction {
                         action_type: MenuActionType::WritingView,
                         data: None,
                     });
                     ui.close_menu();
                 }
-                
-                if ui.selectable_label(research_selected, "Research View").clicked() {
+
+                if ui
+                    .selectable_label(research_selected, "Research View")
+                    .clicked()
+                {
                     actions.push(MenuAction {
                         action_type: MenuActionType::ResearchView,
                         data: None,
                     });
                     ui.close_menu();
                 }
-                
+
                 ui.separator();
-                
+
                 if ui.button("Toggle Sidebar").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::ToggleSidebar,
@@ -407,7 +412,7 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 if ui.button("Toggle Toolbar").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::ToggleToolbar,
@@ -415,7 +420,7 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 if ui.button("Toggle Status Bar").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::ToggleStatusBar,
@@ -423,9 +428,9 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 ui.separator();
-                
+
                 if ui.button("Toggle Fullscreen").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::ToggleFullscreen,
@@ -433,7 +438,7 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 if ui.button("Focus Mode").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::FocusMode,
@@ -441,9 +446,9 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 ui.separator();
-                
+
                 if ui.button("Zoom In").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::ZoomIn,
@@ -451,7 +456,7 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 if ui.button("Zoom Out").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::ZoomOut,
@@ -459,7 +464,7 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 if ui.button("Zoom Reset").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::ZoomReset,
@@ -468,7 +473,7 @@ impl MainMenu {
                     ui.close_menu();
                 }
             });
-            
+
             // Insert menu
             ui.menu_button("Insert", |ui| {
                 if ui.button("New Chapter").clicked() {
@@ -478,7 +483,7 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 if ui.button("New Section").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::NewSection,
@@ -486,9 +491,9 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 ui.separator();
-                
+
                 if ui.button("Image...").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::InsertImage,
@@ -496,7 +501,7 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 if ui.button("Link...").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::InsertLink,
@@ -504,9 +509,9 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 ui.separator();
-                
+
                 if ui.button("Table...").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::InsertTable,
@@ -514,7 +519,7 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 if ui.button("Footnote").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::InsertFootnote,
@@ -523,7 +528,7 @@ impl MainMenu {
                     ui.close_menu();
                 }
             });
-            
+
             // Format menu
             ui.menu_button("Format", |ui| {
                 if ui.button("Bold").clicked() {
@@ -533,7 +538,7 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 if ui.button("Italic").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::Italic,
@@ -541,7 +546,7 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 if ui.button("Underline").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::Underline,
@@ -549,7 +554,7 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 if ui.button("Strikethrough").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::Strikethrough,
@@ -557,9 +562,9 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 ui.separator();
-                
+
                 if ui.button("Align Left").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::AlignLeft,
@@ -567,7 +572,7 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 if ui.button("Align Center").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::AlignCenter,
@@ -575,7 +580,7 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 if ui.button("Align Right").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::AlignRight,
@@ -583,7 +588,7 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 if ui.button("Align Justify").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::AlignJustify,
@@ -592,7 +597,7 @@ impl MainMenu {
                     ui.close_menu();
                 }
             });
-            
+
             // Tools menu
             ui.menu_button("Tools", |ui| {
                 if ui.button("Spell Check...").clicked() {
@@ -602,7 +607,7 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 if ui.button("Word Count...").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::WordCount,
@@ -610,7 +615,7 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 if ui.button("Readability Statistics...").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::ReadabilityStats,
@@ -618,9 +623,9 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 ui.separator();
-                
+
                 if ui.button("Templates...").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::Templates,
@@ -628,7 +633,7 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 if ui.button("Snapshots...").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::Snapshots,
@@ -636,9 +641,9 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 ui.separator();
-                
+
                 if ui.button("Preferences...").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::Preferences,
@@ -647,7 +652,7 @@ impl MainMenu {
                     ui.close_menu();
                 }
             });
-            
+
             // Research menu
             ui.menu_button("Research", |ui| {
                 if ui.button("Add Character...").clicked() {
@@ -657,7 +662,7 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 if ui.button("Add Location...").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::AddLocation,
@@ -665,7 +670,7 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 if ui.button("Add Item...").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::AddItem,
@@ -673,7 +678,7 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 if ui.button("Add Concept...").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::AddConcept,
@@ -681,7 +686,7 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 if ui.button("Add Note...").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::AddNote,
@@ -689,9 +694,9 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 ui.separator();
-                
+
                 if ui.button("Link Items...").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::LinkItems,
@@ -699,7 +704,7 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 if ui.button("Search Research...").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::SearchResearch,
@@ -708,7 +713,7 @@ impl MainMenu {
                     ui.close_menu();
                 }
             });
-            
+
             // Window menu
             ui.menu_button("Window", |ui| {
                 if ui.button("New Window").clicked() {
@@ -718,7 +723,7 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 if ui.button("Minimize").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::Minimize,
@@ -726,7 +731,7 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 if ui.button("Maximize").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::Maximize,
@@ -735,7 +740,7 @@ impl MainMenu {
                     ui.close_menu();
                 }
             });
-            
+
             // Help menu
             ui.menu_button("Help", |ui| {
                 if ui.button("User Guide").clicked() {
@@ -745,12 +750,12 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 if ui.button("Keyboard Shortcuts").clicked() {
                     self.show_shortcuts_dialog = true;
                     ui.close_menu();
                 }
-                
+
                 if ui.button("Release Notes").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::ReleaseNotes,
@@ -758,9 +763,9 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 ui.separator();
-                
+
                 if ui.button("Check for Updates...").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::CheckForUpdates,
@@ -768,7 +773,7 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 if ui.button("Report Bug...").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::ReportBug,
@@ -776,7 +781,7 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 if ui.button("Request Feature...").clicked() {
                     actions.push(MenuAction {
                         action_type: MenuActionType::RequestFeature,
@@ -784,34 +789,34 @@ impl MainMenu {
                     });
                     ui.close_menu();
                 }
-                
+
                 ui.separator();
-                
+
                 if ui.button("About StoryForge").clicked() {
                     self.show_about_dialog = true;
                     ui.close_menu();
                 }
             });
         });
-        
+
         actions
     }
-    
+
     pub fn add_recent_project(&mut self, project_path: String) {
         // Remove if it already exists
         self.recent_projects.retain(|p| p != &project_path);
-        
+
         // Add to front
         self.recent_projects.insert(0, project_path);
-        
+
         // Keep only the most recent 10
         self.recent_projects.truncate(10);
     }
-    
+
     pub fn clear_recent_projects(&mut self) {
         self.recent_projects.clear();
     }
-    
+
     pub fn get_recent_projects(&self) -> &[String] {
         &self.recent_projects
     }
@@ -847,39 +852,43 @@ impl ContextMenu {
     pub fn new() -> Self {
         Self::default()
     }
-    
+
     pub fn show(&mut self, ctx: &egui::Context) -> Vec<MenuAction> {
         let mut actions = Vec::new();
-        
+
         if !self.visible {
             return actions;
         }
-        
+
         egui::Area::new(egui::Id::new("context_menu"))
             .fixed_pos(self.position)
             .show(ctx, |ui| {
                 egui::Frame::popup(ui.style())
                     .fill(ui.visuals().window_fill())
                     .stroke(ui.visuals().window_stroke())
-                    .show(ui, |ui| {
-                        match self.menu_type {
-                            ContextMenuType::Editor => self.show_editor_context_menu(ui, &mut actions),
-                            ContextMenuType::Chapter => self.show_chapter_context_menu(ui, &mut actions),
-                            ContextMenuType::Node => self.show_node_context_menu(ui, &mut actions),
-                            ContextMenuType::ResearchItem => self.show_research_context_menu(ui, &mut actions),
-                            ContextMenuType::Sidebar => self.show_sidebar_context_menu(ui, &mut actions),
+                    .show(ui, |ui| match self.menu_type {
+                        ContextMenuType::Editor => self.show_editor_context_menu(ui, &mut actions),
+                        ContextMenuType::Chapter => {
+                            self.show_chapter_context_menu(ui, &mut actions)
+                        }
+                        ContextMenuType::Node => self.show_node_context_menu(ui, &mut actions),
+                        ContextMenuType::ResearchItem => {
+                            self.show_research_context_menu(ui, &mut actions)
+                        }
+                        ContextMenuType::Sidebar => {
+                            self.show_sidebar_context_menu(ui, &mut actions)
                         }
                     });
             });
-        
+
         // Close context menu when clicking outside
-        if ui.input(|i| i.pointer.any_clicked()) {
+        if ctx.input(|i| i.pointer.any_pressed()) {
             self.visible = false;
         }
-        
+
         actions
     }
-    
+
     fn show_editor_context_menu(&mut self, ui: &mut egui::Ui, actions: &mut Vec<MenuAction>) {
         if ui.button("Cut").clicked() {
             actions.push(MenuAction {
@@ -887,39 +896,39 @@ impl ContextMenu {
                 data: None,
             });
         }
-        
+
         if ui.button("Copy").clicked() {
             actions.push(MenuAction {
                 action_type: MenuActionType::Copy,
                 data: None,
             });
         }
-        
+
         if ui.button("Paste").clicked() {
             actions.push(MenuAction {
                 action_type: MenuActionType::Paste,
                 data: None,
             });
         }
-        
+
         ui.separator();
-        
+
         if ui.button("Select All").clicked() {
             actions.push(MenuAction {
                 action_type: MenuActionType::SelectAll,
                 data: None,
             });
         }
-        
+
         ui.separator();
-        
+
         if ui.button("Find...").clicked() {
             actions.push(MenuAction {
                 action_type: MenuActionType::Find,
                 data: None,
             });
         }
-        
+
         if ui.button("Spell Check").clicked() {
             actions.push(MenuAction {
                 action_type: MenuActionType::SpellCheck,
@@ -927,58 +936,58 @@ impl ContextMenu {
             });
         }
     }
-    
+
     fn show_chapter_context_menu(&mut self, ui: &mut egui::Ui, actions: &mut Vec<MenuAction>) {
         if ui.button("Rename").clicked() {
             // Add rename action
         }
-        
+
         if ui.button("Delete").clicked() {
             // Add delete action
         }
-        
+
         ui.separator();
-        
+
         if ui.button("Move Up").clicked() {
             // Add move up action
         }
-        
+
         if ui.button("Move Down").clicked() {
             // Add move down action
         }
     }
-    
+
     fn show_node_context_menu(&mut self, ui: &mut egui::Ui, actions: &mut Vec<MenuAction>) {
         if ui.button("Edit").clicked() {
             // Add edit action
         }
-        
+
         if ui.button("Delete").clicked() {
             // Add delete action
         }
-        
+
         ui.separator();
-        
+
         if ui.button("Change Type").clicked() {
             // Add change type action
         }
-        
+
         if ui.button("Connect To...").clicked() {
             // Add connect action
         }
     }
-    
+
     fn show_research_context_menu(&mut self, ui: &mut egui::Ui, actions: &mut Vec<MenuAction>) {
         if ui.button("Edit").clicked() {
             // Add edit action
         }
-        
+
         if ui.button("Delete").clicked() {
             // Add delete action
         }
-        
+
         ui.separator();
-        
+
         if ui.button("Link To...").clicked() {
             actions.push(MenuAction {
                 action_type: MenuActionType::LinkItems,
@@ -986,23 +995,23 @@ impl ContextMenu {
             });
         }
     }
-    
+
     fn show_sidebar_context_menu(&mut self, ui: &mut egui::Ui, actions: &mut Vec<MenuAction>) {
         if ui.button("Collapse All").clicked() {
             // Add collapse all action
         }
-        
+
         if ui.button("Expand All").clicked() {
             // Add expand all action
         }
     }
-    
+
     pub fn show_at(&mut self, position: egui::Pos2, menu_type: ContextMenuType) {
         self.position = position;
         self.menu_type = menu_type;
         self.visible = true;
     }
-    
+
     pub fn hide(&mut self) {
         self.visible = false;
     }
